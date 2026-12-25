@@ -1,0 +1,44 @@
+name: Release
+
+# Publishing a GitHub release builds spoolman_active_spool.zip (what hacs.json
+# `zip_release` / `filename` point at) and attaches it to the release.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to (re)build the ZIP for, e.g. v1.7.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check the tag matches manifest.json
+        run: |
+          version="$(python3 -c "import json; print(json.load(open('custom_components/spoolman_active_spool/manifest.json'))['version'])")"
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::Tag $TAG does not match manifest.json version $version"
+            exit 1
+          fi
+
+      - name: Build ZIP
+        run: |
+          cd custom_components/spoolman_active_spool
+          zip -r "$GITHUB_WORKSPACE/spoolman_active_spool.zip" . -x "__pycache__/*" "*.pyc"
+
+      - name: Attach ZIP to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" spoolman_active_spool.zip --clobber

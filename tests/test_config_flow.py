@@ -1,0 +1,133 @@
+"""Tests for the config flow."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+import aiohttp
+import pytest
+
+from custom_components.spoolman_active_spool.const import (
+    CONF_API_KEY,
+    CONF_ENTRY_TYPE,
+    CONF_MOONRAKER_URL,
+    CONF_NAME,
+    CONF_POLL_INTERVAL,
+    CONF_VERIFY_SSL,
+    DOMAIN,
+    ENTRY_TYPE_PRINTER,
+)
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
+
+from .conftest import PRINTER_URL, client_response_error
+
+VALIDATE = "custom_components.spoolman_active_spool.config_flow._validate_moonraker"
+SETUP = "custom_components.spoolman_active_spool.async_setup_entry"
+
+USER_INPUT = {
+    CONF_NAME: "Voron",
+    CONF_MOONRAKER_URL: f"{PRINTER_URL}/",
+    CONF_VERIFY_SSL: True,
+    CONF_POLL_INTERVAL: 15,
+    CONF_API_KEY: " key ",
+}
+
+
+async def _start_printer_flow(hass: HomeAssistant) -> str:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "user"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "printer"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "printer"
+    return result["flow_id"]
+
+
+async def test_printer_flow_creates_entry(hass: HomeAssistant) -> None:
+    """A reachable printer creates an entry with a normalised URL."""
+    flow_id = await _start_printer_flow(hass)
+    with patch(VALIDATE, new=AsyncMock()), patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Voron"
+    assert result["data"] == {
+        CONF_ENTRY_TYPE: ENTRY_TYPE_PRINTER,
+        CONF_MOONRAKER_URL: PRINTER_URL,
+        CONF_VERIFY_SSL: True,
+        CONF_POLL_INTERVAL: 15,
+        CONF_API_KEY: "key",
+    }
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (aiohttp.ClientError("boom"), "cannot_connect"),
+        (TimeoutError(), "cannot_connect"),
+        (client_response_error(500), "cannot_connect"),
+        (client_response_error(401), "invalid_auth"),
+        (client_response_error(403), "invalid_auth"),
+        (RuntimeError("bug"), "unknown"),
+    ],
+)
+async def test_printer_flow_errors_and_recovery(
+    hass: HomeAssistant, error: Exception, expected: str
+) -> None:
+    """Connection problems are shown on the form and can be retried."""
+    flow_id = await _start_printer_flow(hass)
+    with patch(VALIDATE, new=AsyncMock(side_effect=error)):
+        result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": expected}
+
+    with patch(VALIDATE, new=AsyncMock()), patch(SETUP, return_value=True):
+        result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_printer_flow_rejects_duplicate(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """The same Moonraker URL cannot be added twice."""
+    printer_entry.add_to_hass(hass)
+    flow_id = await _start_printer_flow(hass)
+    with patch(VALIDATE, new=AsyncMock()):
+        result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_reauth_updates_api_key(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """Reauthentication stores the new API key and reloads the entry."""
+    printer_entry.add_to_hass(hass)
+    result = await printer_entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+
+    with patch(VALIDATE, new=AsyncMock(side_effect=client_response_error(401))):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "wrong"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    with (
+        patch(VALIDATE, new=AsyncMock()),
+        patch(SETUP, return_value=True),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: " new-key "}
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert printer_entry.data[CONF_API_KEY] == "new-key"

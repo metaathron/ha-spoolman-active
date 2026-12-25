@@ -15,13 +15,12 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
 from .coordinator import ActiveSpoolCoordinator
-from .spoolman_registry import (
-    printer_device_identifier,
-    printer_object_id,
-    printer_tool_device_identifier,
-)
+from .spoolman_registry import printer_object_id, printer_tool_device_identifier
+
+
+# Read-only entities fed by the coordinator - no limit on parallel updates.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -29,9 +28,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: ActiveSpoolCoordinator = hass.data[DOMAIN][entry.entry_id][
-        "coordinator"
-    ]
+    coordinator: ActiveSpoolCoordinator = entry.runtime_data
     if coordinator.tool_count > 1:
         async_add_entities(
             ToolFilamentDetectedSensor(hass, entry, coordinator, tool)
@@ -58,7 +55,8 @@ class ToolFilamentDetectedSensor(
     device.
     """
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
+    _attr_translation_key = "filament_loaded"
 
     def __init__(
         self,
@@ -72,7 +70,6 @@ class ToolFilamentDetectedSensor(
 
         printer_slug = printer_object_id(entry.title)
         self._attr_unique_id = f"{entry.entry_id}_tool_{tool}_filament_loaded"
-        self._attr_name = f"Zaveden filament (Tool {tool})"
         self.entity_id = (
             f"binary_sensor.spoolman_active_{printer_slug}_tool_{tool}_filament_loaded"
         )
@@ -81,13 +78,9 @@ class ToolFilamentDetectedSensor(
             name=f"{entry.title} - Tool {tool}",
             manufacturer="Spoolman Active Spool (Moonraker)",
             model="Tool",
-            via_device=printer_device_identifier(entry.entry_id),
+            via_device_id=coordinator.printer_device_id,
         )
         self._refresh()
-
-    @property
-    def icon(self) -> str:
-        return "mdi:printer-3d-nozzle" if self._attr_is_on else "mdi:printer-3d-nozzle-off"
 
     @callback
     def _handle_coordinator_update(self) -> None:

@@ -41,11 +41,29 @@ def spool_id_from_device(device: DeviceEntry) -> int | None:
     return None
 
 
+def iter_devices(device_reg: dr.DeviceRegistry):
+    """Every DeviceEntry in the registry.
+
+    Since Home Assistant 2026.8/2026.9 the registry's `devices` container
+    is a read-only collection that yields DeviceEntry objects directly, and
+    using it as a mapping (`.values()`, `.get()`, ...) is deprecated
+    (removed in 2027.9). Older versions still yield device *ids* when
+    iterated, so this handles both rather than breaking on either.
+    """
+    for item in device_reg.devices:
+        if isinstance(item, DeviceEntry):
+            yield item
+        else:
+            device = device_reg.async_get(item)
+            if device is not None:
+                yield device
+
+
 def find_spool_device(
     device_reg: dr.DeviceRegistry, spool_id: int
 ) -> DeviceEntry | None:
     """Find the Spoolman device for a given spool id, if it still exists."""
-    for device in device_reg.devices.values():
+    for device in iter_devices(device_reg):
         if spool_id_from_device(device) == spool_id:
             return device
     return None
@@ -53,10 +71,12 @@ def find_spool_device(
 
 def iter_spool_devices(device_reg: dr.DeviceRegistry):
     """Yield (spool_id, device) for every Spoolman spool device known to HA."""
-    for device in device_reg.devices.values():
+    for device in iter_devices(device_reg):
         spool_id = spool_id_from_device(device)
         if spool_id is not None:
             yield spool_id, device
+
+
 
 
 @dataclass
@@ -254,23 +274,34 @@ def printer_tool_device_identifier(entry_id: str, tool: int) -> tuple[str, str]:
     """Stable identifier for one toolhead's own "<printer> - Tool <n>"
     device (multi-extruder printers only - see sensor.py's MirrorSensor
     and binary_sensor.py's ToolFilamentDetectedSensor). Linked back to the
-    main printer device via via_device, same idea as
-    our_spool_device_identifier() below.
+    main printer device via via_device_id.
     """
     return (DOMAIN, f"{entry_id}_tool_{tool}")
 
 
-def our_spool_device_identifier(spool_id: int) -> tuple[str, str]:
-    """Stable identifier for *our own* per-spool device (the "Nastav na..."
-    button and the QR-code image entity).
+def remove_legacy_spool_devices(hass: HomeAssistant, entry_id: str) -> None:
+    """Remove the empty per-spool devices ("spool_<id>") that earlier
+    versions of this integration created for the "Nastav na..." buttons and
+    QR codes.
 
-    Home Assistant 2026.8 removed device sharing across config entries - a
-    device now belongs to exactly one config entry, so entities from a
-    printer entry (or the webhook hub entry) can no longer attach directly
-    to the Spoolman integration's own spool device by reusing its
-    identifiers; each entry that touches a spool now gets its own small
-    device instead. Callers should give that device an explicit `name=`
-    (see spool_label() below) and a `via_device=` pointing at the real
-    Spoolman device, so it still shows up nested under it in the UI.
+    Those entities now link straight to the Spoolman integration's own
+    spool device via `device_entry` (the pattern Home Assistant 2026.8+
+    prescribes, since a device can belong to only one config entry), so
+    the old devices are left with no entities. Call this after the
+    platforms have been set up - it only removes devices that are really
+    empty, so it can never take a live entity with it.
     """
-    return (DOMAIN, f"spool_{spool_id}")
+    device_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    for device in dr.async_entries_for_config_entry(device_reg, entry_id):
+        is_legacy_spool_device = any(
+            domain == DOMAIN and identifier.startswith("spool_")
+            for domain, identifier in device.identifiers
+        )
+        if not is_legacy_spool_device:
+            continue
+        if er.async_entries_for_device(
+            ent_reg, device.id, include_disabled_entities=True
+        ):
+            continue
+        device_reg.async_remove_device(device.id)

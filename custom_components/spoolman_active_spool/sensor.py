@@ -32,7 +32,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_HUB, ENTRY_TYPE_PRINTER
+from .const import CONF_ENTRY_TYPE, ENTRY_TYPE_HUB, ENTRY_TYPE_PRINTER
 from .coordinator import ActiveSpoolCoordinator
 from .spoolman_registry import (
     find_spool_device,
@@ -47,6 +47,10 @@ from .webhook_hub import webhook_full_url
 
 _LOGGER = logging.getLogger(__name__)
 
+# Read-only entities fed by the coordinator / state-change events - no limit
+# on parallel updates.
+PARALLEL_UPDATES = 0
+
 
 def _mirror_object_id(printer_name: str, suffix: str, tool: int | None = None) -> str:
     base = f"spoolman_active_{printer_object_id(printer_name)}"
@@ -57,8 +61,9 @@ def _mirror_object_id(printer_name: str, suffix: str, tool: int | None = None) -
 
 
 def _friendly_name(suffix: str) -> str:
-    if suffix == "id":
-        return "Aktivní cívka"
+    """Name for a mirrored attribute without a translation of its own
+    (the set of suffixes comes from the Spoolman integration, so it isn't
+    known ahead of time)."""
     return suffix.replace("_", " ").capitalize()
 
 
@@ -72,7 +77,14 @@ def _coerce_mirrored_value(raw_state: str, device_class: str | None) -> Any:
     value just shows up oddly instead of crashing the whole update.
     """
     if device_class == SensorDeviceClass.TIMESTAMP:
-        return dt_util.parse_datetime(raw_state) or raw_state
+        parsed = dt_util.parse_datetime(raw_state)
+        if parsed is None:
+            return raw_state
+        # Older Spoolman integration versions published timestamps without
+        # a timezone; HA refuses naive datetimes for timestamp sensors.
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt_util.UTC)
+        return parsed
     if device_class == SensorDeviceClass.DATE:
         return dt_util.parse_date(raw_state) or raw_state
     return raw_state
@@ -88,9 +100,7 @@ async def async_setup_entry(
         async_add_entities([WebhookUrlSensor(hass, entry)])
         return
 
-    coordinator: ActiveSpoolCoordinator = hass.data[DOMAIN][entry.entry_id][
-        "coordinator"
-    ]
+    coordinator: ActiveSpoolCoordinator = entry.runtime_data
     dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
     # One known_suffixes set per mirrored context - the main printer
@@ -139,6 +149,31 @@ async def async_setup_entry(
             )
             async_add_entities(new_entities)
 
+    # Re-create mirrors that already exist in the entity registry even when
+    # no spool is currently loaded (e.g. an empty toolhead), so they show
+    # "unknown" instead of being left behind as "unavailable".
+    for reg_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if reg_entry.domain != "sensor":
+            continue
+        for tool in known_suffixes:
+            prefix = (
+                f"{entry.entry_id}_active_spool_"
+                if tool is None
+                else f"{entry.entry_id}_tool_{tool}_active_spool_"
+            )
+            if not reg_entry.unique_id.startswith(prefix):
+                continue
+            suffix = reg_entry.unique_id[len(prefix) :]
+            if suffix and suffix not in known_suffixes[tool]:
+                known_suffixes[tool].add(suffix)
+                async_add_entities(
+                    [
+                        MirrorSensor(
+                            hass, entry, coordinator, dev_reg, ent_reg, suffix, tool=tool
+                        )
+                    ]
+                )
+
     for tool in known_suffixes:
         _create_new_mirrors(tool)
 
@@ -159,7 +194,7 @@ async def async_setup_entry(
 class MirrorSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
     """One mirrored attribute of the printer's active spool."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -180,9 +215,13 @@ class MirrorSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
         self._source_entity_id: str | None = None
         self._unsub_state: Callable[[], None] | None = None
 
+        if suffix == "id":
+            self._attr_translation_key = "active_spool_id"
+        else:
+            self._attr_name = _friendly_name(suffix)
+
         if tool is None:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_{suffix}"
-            self._attr_name = _friendly_name(suffix)
             self._attr_device_info = DeviceInfo(
                 identifiers={printer_device_identifier(entry.entry_id)},
                 name=entry.title,
@@ -191,13 +230,12 @@ class MirrorSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
             )
         else:
             self._attr_unique_id = f"{entry.entry_id}_tool_{tool}_active_spool_{suffix}"
-            self._attr_name = f"{_friendly_name(suffix)} (Tool {tool})"
             self._attr_device_info = DeviceInfo(
                 identifiers={printer_tool_device_identifier(entry.entry_id, tool)},
                 name=f"{entry.title} - Tool {tool}",
                 manufacturer="Spoolman Active Spool (Moonraker)",
                 model="Tool",
-                via_device=printer_device_identifier(entry.entry_id),
+                via_device_id=coordinator.printer_device_id,
             )
         self.entity_id = f"sensor.{_mirror_object_id(entry.title, suffix, tool)}"
 
@@ -347,8 +385,8 @@ class LaneSpoolSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
     entity explosion. Only created for printers with detected AFC lanes.
     """
 
-    _attr_has_entity_name = False
-    _attr_icon = "mdi:movie-roll"
+    _attr_has_entity_name = True
+    _attr_translation_key = "lane_spool"
 
     def __init__(
         self,
@@ -365,7 +403,7 @@ class LaneSpoolSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
 
         printer_slug = printer_object_id(entry.title)
         self._attr_unique_id = f"{entry.entry_id}_active_spool_lane_{lane}"
-        self._attr_name = f"Aktivní cívka ({lane})"
+        self._attr_translation_placeholders = {"lane": lane}
         self.entity_id = f"sensor.spoolman_active_{printer_slug}_{lane.lower()}_spool"
         self._attr_device_info = DeviceInfo(
             identifiers={printer_device_identifier(entry.entry_id)},
@@ -408,15 +446,14 @@ class LaneSpoolSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
 class WebhookUrlSensor(SensorEntity):
     """Diagnostic sensor showing the hub's QR webhook base URL."""
 
-    _attr_has_entity_name = False
-    _attr_icon = "mdi:qrcode-scan"
+    _attr_has_entity_name = True
+    _attr_translation_key = "webhook_url"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self._hass = hass
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_webhook_url"
-        self._attr_name = "QR webhook URL"
         self.entity_id = "sensor.spoolman_qr_webhook_url"
         self._attr_device_info = DeviceInfo(
             identifiers={printer_device_identifier(entry.entry_id)},

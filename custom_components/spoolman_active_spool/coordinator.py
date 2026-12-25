@@ -15,6 +15,7 @@ import aiohttp
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -53,6 +54,10 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
         self.moonraker_url = entry.data[CONF_MOONRAKER_URL].rstrip("/")
         self.verify_ssl = entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
         self.api_key = entry.data.get(CONF_API_KEY) or None
+        # Device registry id of this printer's own device - set by
+        # __init__.async_setup_entry right after creating that device, before
+        # any platform is forwarded (so platforms can rely on it).
+        self.printer_device_id: str | None = None
         # Detected once (first successful poll) and then cached - AFC lanes
         # don't come and go at runtime, and re-listing every printer object
         # on every poll would be wasted work for the overwhelming majority
@@ -87,9 +92,14 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
                 )
 
         if not self._tool_count_detected:
-            self.tool_count = await async_detect_tool_count(
+            detected = await async_detect_tool_count(
                 self.hass, self.moonraker_url, self.verify_ssl, self.api_key
             )
+            if detected is None:
+                # Moonraker unreachable: fail this refresh so setup is
+                # retried instead of creating entities for a wrong (1) count.
+                raise UpdateFailed("Could not detect toolheads (Moonraker unreachable)")
+            self.tool_count = detected
             self._tool_count_detected = True
             if self.tool_count > 1:
                 _LOGGER.info(
@@ -104,6 +114,16 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
                 self.hass, self.moonraker_url, self.verify_ssl, self.api_key
             )
         except (aiohttp.ClientError, TimeoutError) as err:
+            # Moonraker rejecting our credentials is not a transient hiccup:
+            # start Home Assistant's reauth flow so the user can enter a
+            # valid API key.
+            if isinstance(err, aiohttp.ClientResponseError) and err.status in (
+                401,
+                403,
+            ):
+                raise ConfigEntryAuthFailed(
+                    translation_domain=DOMAIN, translation_key="auth_failed"
+                ) from err
             # Keep the last known spool_id instead of flipping every entity
             # to unavailable on a transient Moonraker hiccup.
             if self.data is not None:
@@ -165,3 +185,7 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
             "lane_spool_ids": lane_spool_ids,
             "tool_status": tool_status,
         }
+
+
+# Typed config entry: entry.runtime_data is the printer's coordinator.
+ActiveSpoolConfigEntry = ConfigEntry[ActiveSpoolCoordinator]

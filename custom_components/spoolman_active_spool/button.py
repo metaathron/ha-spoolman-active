@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
 
 import aiohttp
 
@@ -27,6 +26,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntry, DeviceInfo
@@ -38,17 +38,24 @@ from .const import DOMAIN
 from .coordinator import ActiveSpoolCoordinator
 from .moonraker import async_set_active_spool, async_set_lane_spool
 from .spoolman_registry import (
-    our_spool_device_identifier,
+    iter_devices,
     printer_device_identifier,
     printer_object_id,
     spool_id_from_device,
-    spool_label,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-SET_ACTIVE_ICON = "mdi:movie-roll"
-CLEAR_ACTIVE_ICON = "mdi:circle-off-outline"
+# Button presses talk to Moonraker - one at a time per platform.
+PARALLEL_UPDATES = 1
+
+
+def _moonraker_error(err: Exception) -> HomeAssistantError:
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="moonraker_request_failed",
+        translation_placeholders={"error": str(err)},
+    )
 
 
 def _resolve_entity_id(
@@ -95,9 +102,7 @@ async def async_setup_entry(
     """Set up per-spool "set active" buttons and the "clear active" button."""
     device_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
-    coordinator: ActiveSpoolCoordinator = hass.data[DOMAIN][entry.entry_id][
-        "coordinator"
-    ]
+    coordinator: ActiveSpoolCoordinator = entry.runtime_data
     known_device_ids: set[str] = set()
     lanes = coordinator.lanes  # detected during the first refresh, before setup
 
@@ -121,7 +126,7 @@ async def async_setup_entry(
             ClearActiveSpoolButton(hass, ent_reg, entry, coordinator, lane=lane)
             for lane in lanes
         ]
-    for device in device_reg.devices.values():
+    for device in iter_devices(device_reg):
         initial_entities += _build_set_active_buttons(device)
 
     async_add_entities(initial_entities)
@@ -159,8 +164,7 @@ async def async_setup_entry(
 class SetActiveSpoolButton(ButtonEntity):
     """Button that sets one spool as the active spool on one printer."""
 
-    _attr_has_entity_name = False
-    _attr_icon = SET_ACTIVE_ICON
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -190,20 +194,20 @@ class SetActiveSpoolButton(ButtonEntity):
         printer_slug = printer_object_id(entry.title)
         if lane is None:
             self._attr_unique_id = f"{entry.entry_id}_spool_{spool_id}_set_active"
-            self._attr_name = f"Nastav na {entry.title}"
+            self._attr_translation_key = "set_active"
+            self._attr_translation_placeholders = {"printer": entry.title}
             object_id = f"spoolman_spool_{spool_id}_set_active_{printer_slug}"
         else:
             self._attr_unique_id = f"{entry.entry_id}_spool_{spool_id}_set_active_{lane}"
-            self._attr_name = f"Nastav na {entry.title} ({lane})"
+            self._attr_translation_key = "set_active_lane"
+            self._attr_translation_placeholders = {"printer": entry.title, "lane": lane}
             object_id = f"spoolman_spool_{spool_id}_set_active_{printer_slug}_{lane.lower()}"
 
-        self._attr_device_info = DeviceInfo(
-            identifiers={our_spool_device_identifier(spool_id)},
-            name=spool_label(hass, device, spool_id),
-            manufacturer="Spoolman",
-            model="Cívka",
-            via_device=next(iter(device.identifiers), None),
-        )
+        # Show up on the Spoolman integration's own spool device without
+        # owning/creating a device ourselves: since HA 2026.8 a device
+        # belongs to exactly one config entry, and linking an entity to
+        # another integration's device is done by setting device_entry.
+        self.device_entry = device
         self.entity_id = _resolve_entity_id(
             hass, ent_reg, self._attr_unique_id, object_id
         )
@@ -232,7 +236,7 @@ class SetActiveSpoolButton(ButtonEntity):
                 f" lane {self._lane}" if self._lane else "",
                 err,
             )
-            raise
+            raise _moonraker_error(err) from err
         # Moonraker needs a moment to actually apply the change before a
         # refresh would just read back the old value.
         await asyncio.sleep(2)
@@ -242,8 +246,7 @@ class SetActiveSpoolButton(ButtonEntity):
 class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEntity):
     """Button that unsets the active spool on one printer (disables tracking)."""
 
-    _attr_has_entity_name = False
-    _attr_icon = CLEAR_ACTIVE_ICON
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -262,11 +265,12 @@ class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEn
         printer_slug = printer_object_id(entry.title)
         if lane is None:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_clear"
-            self._attr_name = "Vymaž aktivní cívku"
+            self._attr_translation_key = "clear_active"
             object_id = f"spoolman_active_{printer_slug}_spool_clear"
         else:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_clear_{lane}"
-            self._attr_name = f"Vymaž aktivní cívku ({lane})"
+            self._attr_translation_key = "clear_active_lane"
+            self._attr_translation_placeholders = {"lane": lane}
             object_id = f"spoolman_active_{printer_slug}_{lane.lower()}_spool_clear"
 
         self._attr_device_info = DeviceInfo(
@@ -297,6 +301,6 @@ class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEn
                 f" lane {self._lane}" if self._lane else "",
                 err,
             )
-            raise
+            raise _moonraker_error(err) from err
         await asyncio.sleep(2)
         await self.coordinator.async_request_refresh()

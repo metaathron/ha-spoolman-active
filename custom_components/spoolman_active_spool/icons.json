@@ -1,0 +1,50 @@
+{
+  "entity": {
+    "button": {
+      "set_active": {
+        "default": "mdi:movie-roll"
+      },
+      "set_active_lane": {
+        "default": "mdi:movie-roll"
+      },
+      "clear_active": {
+        "default": "mdi:circle-off-outline"
+      },
+      "clear_active_lane": {
+        "default": "mdi:circle-off-outline"
+      }
+    },
+    "select": {
+      "active_spool": {
+        "default": "mdi:movie-roll"
+      },
+      "active_spool_lane": {
+        "default": "mdi:movie-roll"
+      }
+    },
+    "sensor": {
+      "lane_spool": {
+        "default": "mdi:movie-roll"
+      },
+      "webhook_url": {
+        "default": "mdi:qrcode-scan"
+      }
+    },
+    "binary_sensor": {
+      "filament_loaded": {
+        "default": "mdi:printer-3d-nozzle-off",
+        "state": {
+          "on": "mdi:printer-3d-nozzle"
+        }
+      }
+    },
+    "image": {
+      "spool_qr": {
+        "default": "mdi:qrcode"
+      },
+      "remove_qr": {
+        "default": "mdi:qrcode-remove"
+      }
+    }
+  }
+}

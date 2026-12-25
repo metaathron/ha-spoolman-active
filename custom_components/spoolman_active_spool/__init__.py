@@ -14,12 +14,13 @@ Two kinds of config entry:
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 
-from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_HUB, ENTRY_TYPE_PRINTER
-from .coordinator import ActiveSpoolCoordinator
+from .const import CONF_ENTRY_TYPE, ENTRY_TYPE_HUB, ENTRY_TYPE_PRINTER
+from .coordinator import ActiveSpoolConfigEntry, ActiveSpoolCoordinator
+from .spoolman_registry import printer_device_identifier, remove_legacy_spool_devices
 from .webhook_hub import async_register_spool_show_view, async_register_webhook
 
 PLATFORMS_PRINTER: list[Platform] = [
@@ -31,7 +32,7 @@ PLATFORMS_PRINTER: list[Platform] = [
 PLATFORMS_HUB: list[Platform] = [Platform.IMAGE, Platform.SENSOR]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) -> bool:
     """Set up a config entry (one printer, or the webhook hub)."""
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_PRINTER)
 
@@ -39,23 +40,40 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await async_register_webhook(hass, entry)
         async_register_spool_show_view(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS_HUB)
+        # Entities are registered by now - drop the empty per-spool devices
+        # earlier versions created (see remove_legacy_spool_devices()).
+        remove_legacy_spool_devices(hass, entry.entry_id)
         return True
 
     coordinator = ActiveSpoolCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"coordinator": coordinator}
+    # Create the printer's own device up front (instead of leaving it to
+    # whichever entity happens to be added first) so the per-toolhead
+    # "Tool <n>" devices can point at it with via_device_id - the
+    # replacement for the deprecated via_device identifier pair, which no
+    # longer unambiguously names a device now that identifiers are only
+    # unique per config entry.
+    printer_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={printer_device_identifier(entry.entry_id)},
+        name=entry.title,
+        manufacturer="Spoolman Active Spool (Moonraker)",
+        model="Tiskárna",
+    )
+    coordinator.printer_device_id = printer_device.id
+
+    entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS_PRINTER)
+    # Entities are registered by now - drop the empty per-spool devices
+    # earlier versions created (see remove_legacy_spool_devices()).
+    remove_legacy_spool_devices(hass, entry.entry_id)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) -> bool:
     """Unload a config entry."""
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_PRINTER)
     platforms = PLATFORMS_HUB if entry_type == ENTRY_TYPE_HUB else PLATFORMS_PRINTER
-
-    unloaded = await hass.config_entries.async_unload_platforms(entry, platforms)
-    if unloaded and entry_type != ENTRY_TYPE_HUB:
-        hass.data[DOMAIN].pop(entry.entry_id, None)
-    return unloaded
+    return await hass.config_entries.async_unload_platforms(entry, platforms)

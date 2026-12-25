@@ -18,6 +18,13 @@
           "verify_ssl": "Ověřovat SSL certifikát",
           "poll_interval": "Interval kontroly aktivní cívky (sekundy)",
           "api_key": "API klíč Moonrakeru (nepovinné - jen když Moonraker vyžaduje přihlášení)"
+        },
+        "data_description": {
+          "name": "Jak se tiskárna jmenuje v Home Assistantu a v odkazech/QR kódech.",
+          "moonraker_url": "Adresa Moonrakeru včetně portu, např. http://192.168.1.50:7125.",
+          "verify_ssl": "Vypni, pokud je Moonraker za reverzní proxy s vlastním (self-signed) certifikátem.",
+          "poll_interval": "Jak často se z Moonrakeru čte aktivní cívka.",
+          "api_key": "Vyplň jen když Moonraker vyžaduje přihlášení (force_logins)."
         }
       },
       "reconfigure_printer": {
@@ -29,6 +36,13 @@
           "verify_ssl": "Ověřovat SSL certifikát",
           "poll_interval": "Interval kontroly aktivní cívky (sekundy)",
           "api_key": "API klíč Moonrakeru (nepovinné - jen když Moonraker vyžaduje přihlášení)"
+        },
+        "data_description": {
+          "name": "Jak se tiskárna jmenuje v Home Assistantu a v odkazech/QR kódech.",
+          "moonraker_url": "Adresa Moonrakeru včetně portu, např. http://192.168.1.50:7125.",
+          "verify_ssl": "Vypni, pokud je Moonraker za reverzní proxy s vlastním (self-signed) certifikátem.",
+          "poll_interval": "Jak často se z Moonrakeru čte aktivní cívka.",
+          "api_key": "Vyplň jen když Moonraker vyžaduje přihlášení (force_logins)."
         }
       },
       "webhook": {
@@ -38,6 +52,11 @@
           "webhook_id": "Webhook ID (součást URL - lze upravit ručně)",
           "local_only": "Jen v domácí síti",
           "base_url": "Adresa Home Assistantu (prázdné = doplní se automaticky)"
+        },
+        "data_description": {
+          "webhook_id": "Součást URL; vygeneruje se automaticky, lze změnit.",
+          "local_only": "Odkaz bude fungovat jen z domácí sítě.",
+          "base_url": "Z této adresy se skládají QR kódy; prázdné = z nastavení Home Assistantu."
         }
       },
       "reconfigure_webhook": {
@@ -47,6 +66,21 @@
           "webhook_id": "Webhook ID (součást URL - lze upravit ručně)",
           "local_only": "Jen v domácí síti",
           "base_url": "Adresa Home Assistantu (prázdné = doplní se automaticky)"
+        },
+        "data_description": {
+          "webhook_id": "Součást URL; vygeneruje se automaticky, lze změnit.",
+          "local_only": "Odkaz bude fungovat jen z domácí sítě.",
+          "base_url": "Z této adresy se skládají QR kódy; prázdné = z nastavení Home Assistantu."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Znovu se přihlásit k Moonrakeru",
+        "description": "Moonraker u tiskárny „{name}“ odmítl API klíč. Zadej platný API klíč.",
+        "data": {
+          "api_key": "API klíč Moonrakeru"
+        },
+        "data_description": {
+          "api_key": "Klíč, který Moonraker očekává v hlavičce X-Api-Key."
         }
       }
     },
@@ -59,7 +93,64 @@
     },
     "abort": {
       "already_configured": "Toto už je nakonfigurované.",
-      "reconfigure_successful": "Nastavení bylo upraveno."
+      "reconfigure_successful": "Nastavení bylo upraveno.",
+      "reauth_successful": "Přihlášení bylo obnoveno."
+    }
+  },
+  "entity": {
+    "button": {
+      "set_active": {
+        "name": "Nastav na {printer}"
+      },
+      "set_active_lane": {
+        "name": "Nastav na {printer} ({lane})"
+      },
+      "clear_active": {
+        "name": "Vymaž aktivní cívku"
+      },
+      "clear_active_lane": {
+        "name": "Vymaž aktivní cívku ({lane})"
+      }
+    },
+    "select": {
+      "active_spool": {
+        "name": "Aktivní cívka"
+      },
+      "active_spool_lane": {
+        "name": "Aktivní cívka ({lane})"
+      }
+    },
+    "sensor": {
+      "active_spool_id": {
+        "name": "Aktivní cívka"
+      },
+      "lane_spool": {
+        "name": "Aktivní cívka ({lane})"
+      },
+      "webhook_url": {
+        "name": "QR webhook URL"
+      }
+    },
+    "binary_sensor": {
+      "filament_loaded": {
+        "name": "Zaveden filament"
+      }
+    },
+    "image": {
+      "spool_qr": {
+        "name": "QR kód"
+      },
+      "remove_qr": {
+        "name": "QR kód pro odebrání aktivní cívky"
+      }
+    }
+  },
+  "exceptions": {
+    "moonraker_request_failed": {
+      "message": "Požadavek na Moonraker selhal: {error}"
+    },
+    "auth_failed": {
+      "message": "Moonraker odmítl API klíč."
     }
   }
 }

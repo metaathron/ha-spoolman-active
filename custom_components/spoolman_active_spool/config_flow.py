@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Mapping
 from typing import Any
 
 import aiohttp
@@ -165,7 +166,9 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         if self._hub_exists():
             return await self.async_step_printer()
-        return self.async_show_menu(menu_options=["printer", "webhook"])
+        return self.async_show_menu(
+            step_id="user", menu_options=["printer", "webhook"]
+        )
 
     # --------------------------------------------------------- printer --
 
@@ -263,6 +266,35 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_API_KEY: reconfigure_entry.data.get(CONF_API_KEY, ""),
                 }
             ),
+            errors=errors,
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Moonraker rejected our API key - ask for a new one."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        reauth_entry = self._get_reauth_entry()
+
+        if user_input is not None:
+            api_key = user_input[CONF_API_KEY].strip()
+            errors = await self._async_try_connect_printer(
+                {**reauth_entry.data, CONF_API_KEY: api_key}
+            )
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    reauth_entry, data_updates={CONF_API_KEY: api_key}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
+            description_placeholders={"name": reauth_entry.title},
             errors=errors,
         )
 

@@ -18,6 +18,7 @@ import aiohttp
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -35,7 +36,9 @@ from .spoolman_registry import (
 
 _LOGGER = logging.getLogger(__name__)
 
-ICON = "mdi:movie-roll"
+# Selecting an option talks to Moonraker - one at a time per platform.
+PARALLEL_UPDATES = 1
+
 NO_SELECTION = "Žádná"
 
 
@@ -44,9 +47,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: ActiveSpoolCoordinator = hass.data[DOMAIN][entry.entry_id][
-        "coordinator"
-    ]
+    coordinator: ActiveSpoolCoordinator = entry.runtime_data
     entities: list[ActiveSpoolSelect] = [ActiveSpoolSelect(hass, entry, coordinator)]
     entities += [
         ActiveSpoolSelect(hass, entry, coordinator, lane=lane)
@@ -58,8 +59,7 @@ async def async_setup_entry(
 class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity):
     """Dropdown to set (and show) the active spool for one printer."""
 
-    _attr_has_entity_name = False
-    _attr_icon = ICON
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -84,11 +84,12 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
         printer_slug = printer_object_id(entry.title)
         if lane is None:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_select"
-            self._attr_name = "Aktivní cívka"
+            self._attr_translation_key = "active_spool"
             self.entity_id = f"select.spoolman_active_{printer_slug}_spool"
         else:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_select_{lane}"
-            self._attr_name = f"Aktivní cívka ({lane})"
+            self._attr_translation_key = "active_spool_lane"
+            self._attr_translation_placeholders = {"lane": lane}
             self.entity_id = f"select.spoolman_active_{printer_slug}_{lane.lower()}_spool"
 
         self._attr_device_info = DeviceInfo(
@@ -190,7 +191,11 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
                 f" lane {self._lane}" if self._lane else "",
                 err,
             )
-            raise
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="moonraker_request_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
 
         self._attr_current_option = option
         self.async_write_ha_state()

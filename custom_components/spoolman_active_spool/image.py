@@ -26,16 +26,18 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .spoolman_registry import (
-    our_spool_device_identifier,
+    iter_devices,
     printer_device_identifier,
     spool_id_from_device,
-    spool_label,
 )
 from .webhook_hub import spool_qr_url, webhook_full_url
 
 _LOGGER = logging.getLogger(__name__)
 
 CONTENT_TYPE = "image/svg+xml"
+
+# Static, cached images - no limit on parallel updates.
+PARALLEL_UPDATES = 0
 
 
 def _generate_qr_svg(url: str) -> bytes:
@@ -74,7 +76,7 @@ async def async_setup_entry(
 
     initial = [
         entity
-        for device in dev_reg.devices.values()
+        for device in iter_devices(dev_reg)
         if (entity := _build(device)) is not None
     ]
 
@@ -113,8 +115,8 @@ async def async_setup_entry(
 class SpoolQrImage(ImageEntity):
     """A QR code linking to "set this spool active" for one physical spool."""
 
-    _attr_has_entity_name = False
-    _attr_icon = "mdi:qrcode"
+    _attr_has_entity_name = True
+    _attr_translation_key = "spool_qr"
 
     def __init__(
         self,
@@ -126,17 +128,15 @@ class SpoolQrImage(ImageEntity):
     ) -> None:
         super().__init__(hass)
         self._attr_unique_id = f"{entry.entry_id}_spool_{spool_id}_qr"
-        self._attr_name = "QR kód"
         self.entity_id = f"image.spoolman_spool_{spool_id}_qr_code"
-        self._attr_device_info = DeviceInfo(
-            identifiers={our_spool_device_identifier(spool_id)},
-            name=spool_label(hass, device, spool_id),
-            manufacturer="Spoolman",
-            model="Cívka",
-            via_device=next(iter(device.identifiers), None),
-        )
+        # Show up on the Spoolman integration's own spool device without
+        # owning/creating a device ourselves (see SetActiveSpoolButton).
+        self.device_entry = device
         self._attr_content_type = CONTENT_TYPE
         self._attr_image_last_updated = dt_util.utcnow()
+        # The full URL the QR code encodes, for copy/paste, NFC tags or
+        # automations.
+        self._attr_extra_state_attributes = {"url": url}
         self._cached_image = Image(
             content_type=CONTENT_TYPE, content=_generate_qr_svg(url)
         )
@@ -146,13 +146,12 @@ class RemoveActiveSpoolQrImage(ImageEntity):
     """A QR code linking to the "remove active spool" picker - not tied to
     any one spool, since it lets you pick which printer to clear."""
 
-    _attr_has_entity_name = False
-    _attr_icon = "mdi:qrcode-remove"
+    _attr_has_entity_name = True
+    _attr_translation_key = "remove_qr"
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, url: str) -> None:
         super().__init__(hass)
         self._attr_unique_id = f"{entry.entry_id}_remove_active_spool_qr"
-        self._attr_name = "QR kód pro odebrání aktivní cívky"
         self.entity_id = "image.spoolman_qr_remove_active_spool"
         self._attr_device_info = DeviceInfo(
             identifiers={printer_device_identifier(entry.entry_id)},
@@ -162,6 +161,9 @@ class RemoveActiveSpoolQrImage(ImageEntity):
         )
         self._attr_content_type = CONTENT_TYPE
         self._attr_image_last_updated = dt_util.utcnow()
+        # The full URL the QR code encodes, for copy/paste, NFC tags or
+        # automations.
+        self._attr_extra_state_attributes = {"url": url}
         self._cached_image = Image(
             content_type=CONTENT_TYPE, content=_generate_qr_svg(url)
         )

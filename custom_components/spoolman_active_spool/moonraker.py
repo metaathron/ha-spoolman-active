@@ -172,7 +172,7 @@ _EXTRUDER_OBJECT_RE = re.compile(r"^extruder(\d*)$")
 
 async def async_detect_tool_count(
     hass: HomeAssistant, moonraker_url: str, verify_ssl: bool, api_key: str | None = None
-) -> int:
+) -> int | None:
     """How many real toolheads this printer has, and whether it exposes
     Snapmaker's own "print_task_config" object - the only place this
     integration has found per-tool spool data (see async_get_tool_status
@@ -199,13 +199,15 @@ async def async_detect_tool_count(
             response.raise_for_status()
             payload = _unwrap(await response.json())
     except (aiohttp.ClientError, TimeoutError, OSError) as err:
+        # Don't guess "1" here: that would permanently skip creating the
+        # Tool devices if Moonraker is just briefly unreachable at startup.
+        # The coordinator retries detection on the next poll/setup.
         _LOGGER.debug(
-            "Spoolman Active Spool: /printer/objects/list request to %s failed (%s) - "
-            "assuming a single toolhead for now",
+            "Spoolman Active Spool: /printer/objects/list request to %s failed (%s)",
             moonraker_url,
             err,
         )
-        return 1
+        return None
 
     objects = payload.get("objects", []) if isinstance(payload, dict) else []
     extruder_count = sum(

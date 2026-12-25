@@ -633,7 +633,7 @@ def _spool_status_badge(
 
 
 async def _printer_button_html(hass: HomeAssistant, entry: ConfigEntry, lang: str) -> str:
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data
     current_spool_id = coordinator.data.get("spool_id") if coordinator.data else None
     current_text, icon_html = _spool_status_badge(hass, current_spool_id, lang)
 
@@ -665,7 +665,7 @@ async def _printer_button_html(hass: HomeAssistant, entry: ConfigEntry, lang: st
 def _lane_button_html(hass: HomeAssistant, entry: ConfigEntry, lane: str, lang: str) -> str:
     """One lane's button in the (second-step) lane picker - same visual
     style as a printer button, showing what's currently in that lane."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data
     current_spool_id = (
         coordinator.data.get("lane_spool_ids", {}).get(lane) if coordinator.data else None
     )
@@ -795,7 +795,7 @@ async def _apply_or_ask_lane(
     GET): apply immediately for a lane-less printer (unchanged behaviour);
     for a printer with AFC lanes, apply only once "lane" is also known,
     otherwise show the lane picker instead."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data
     lanes = coordinator.lanes
     if not lanes:
         return await _apply_spool_and_render(hass, entry, spool_id, lang)
@@ -850,7 +850,7 @@ async def _apply_spool_and_render(
     one AFC lane of it) and render the result page - the actual
     side-effecting step behind both the form POST and a direct GET that
     includes ?printer=<stub>."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    coordinator = entry.runtime_data
     printer_label = entry.title if lane is None else f"{entry.title} ({lane})"
 
     if spool_id is not None:

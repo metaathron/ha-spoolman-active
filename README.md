@@ -19,28 +19,31 @@ Background discussion on tracking an "active spool" per printer:
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Installation via HACS
+### Installation via the Home Assistant Marketplace / HACS
 
-1. Add this repository as a custom repository to HACS:
+1. Open this repository in your Home Assistant (adds it as a custom
+   repository if it is not in the catalog yet):
 
-[![Add Repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=metaathron&repository=ha-spoolman-active&category=Integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=metaathron&repository=ha-spoolman-active&category=integration)
 
-2. Use HACS to install the integration.
-3. Restart Home Assistant.
-4. Set up the integration using the UI:
+2. Install the integration and restart Home Assistant.
+3. Set up the integration using the UI:
 
 [![Add Integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=spoolman_active_spool)
 
 ### Manual Installation
 
-1. Download the integration files from the GitHub repository.
-2. Place the `custom_components/spoolman_active_spool` folder in the `custom_components` directory of Home Assistant.
+1. Download the `spoolman_active_spool.zip` asset of the latest
+   [release](https://github.com/metaathron/ha-spoolman-active/releases/latest)
+   (or the integration files from the repository).
+2. Extract it into the `custom_components/spoolman_active_spool` folder of
+   Home Assistant.
 3. Restart Home Assistant.
-4. Set up the integration using the UI:
-
-[![Add Integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=spoolman_active_spool)
+4. Set up the integration using the UI (badge above).
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -244,6 +247,7 @@ use those otherwise side-effecting links.
 
 ## Requirements
 
+- **Home Assistant 2026.9 or newer.**
 - The **Spoolman** integration (Disane87/spoolman-homeassistant) installed and
   configured, so spool devices already exist.
 - Moonraker with the `[spoolman]` component configured
@@ -277,7 +281,12 @@ For every **existing** spool device from the Spoolman integration, it adds:
 - `image.spoolman_spool_<spool_id>_qr_code` - a QR code encoding
   `.../api/webhook/<webhook_id>?spool_id=<spool_id>` (shape A above), i.e.
   "set this spool active" on the webhook hub's page. Only created if the QR
-  links hub is configured.
+  links hub is configured. The full encoded address is also available as
+  the entity's `url` attribute (handy for copy/paste, NFC tags and
+  automations).
+
+Both the buttons and the QR codes appear directly on the Spoolman
+integration's own spool device and are removed together with it.
 
 For every configured printer, it also creates one device ("Printer
 `<printer>`") of its own, holding:
@@ -357,6 +366,9 @@ The QR links hub creates:
   `print_task_config`/`filament_feed` objects - one read-only `Tool <n>`
   device per toolhead, showing which spool is loaded and whether filament
   actually reaches the nozzle.
+- Reauthentication: if Moonraker starts rejecting the API key (HTTP
+  401/403), Home Assistant offers to enter a new one. Diagnostics can be
+  downloaded from the integration's page (API key and webhook ID redacted).
 
 ## Notes
 

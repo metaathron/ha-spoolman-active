@@ -1,3 +1,31 @@
+## v1.7.0
+
+### New
+
+- QR-code entities now have a `url` attribute with the full address the code encodes (usable for copy/paste, NFC tags and automations).
+- Reauthentication: if Moonraker starts rejecting the API key, Home Assistant offers to enter a new one instead of leaving the printer broken.
+- Diagnostics can be downloaded from the integration's page (the API key and webhook ID are redacted).
+- Ready for the Home Assistant Marketplace: brand images, integration category and connectivity in the manifest, automated tests, and releases published as a ZIP asset.
+
+### Fixed
+
+- Snapmaker U1 toolheads: if Moonraker was briefly unreachable while Home Assistant started, the `Tool <n>` devices were never created and their entities stayed unavailable until the next restart. Detection is now retried.
+- Toolhead spool sensors of a toolhead with no Spoolman spool loaded are no longer left behind as "unavailable"; they show "unknown" until a spool is assigned.
+- Toolhead detection now also considers Snapmaker's `filament_feed` objects, so a missing `extruderN` printer object can no longer drop a toolhead.
+- Mirrored timestamp sensors (e.g. Spoolman's "registered") no longer fail when the Spoolman integration publishes a timestamp without a timezone.
+- The first config-flow menu now passes its `step_id` (required by Home Assistant from 2027.5).
+
+### Changed
+
+- **Requires Home Assistant 2026.9 or newer.** Home Assistant 2026.8 changed how devices work (a device belongs to a single integration), and this release adopts the new API.
+- The "Set active on <printer>" buttons and the QR-code images now appear directly on the Spoolman integration's own spool device again, instead of on a separate device of ours. They are removed together with the spool.
+- Entities now use Home Assistant's standard naming with translated names and icons, so their *displayed* names change (for example the device name is prefixed). Entity IDs are unchanged.
+- Internals modernised: `runtime_data`, `via_device_id`, `PARALLEL_UPDATES`, translatable error messages, descriptions for the setup fields.
+
+### Upgrading
+
+Update Home Assistant to 2026.9 or newer first. After the update, restart Home Assistant (or reload the integration): the old empty per-spool devices from earlier versions are removed automatically, and the buttons/QR codes move to the Spoolman spool devices. Dashboards and automations that use entity IDs keep working; ones that rely on the displayed entity names may need a look.
+
 ## v1.6.0
 
 ### New

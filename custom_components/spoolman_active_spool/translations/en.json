@@ -18,6 +18,13 @@
           "verify_ssl": "Verify SSL certificate",
           "poll_interval": "Active spool poll interval (seconds)",
           "api_key": "Moonraker API key (optional - only if Moonraker requires login)"
+        },
+        "data_description": {
+          "name": "How the printer is named in Home Assistant and in links/QR codes.",
+          "moonraker_url": "Moonraker address including the port, e.g. http://192.168.1.50:7125.",
+          "verify_ssl": "Turn off if Moonraker sits behind a reverse proxy with a self-signed certificate.",
+          "poll_interval": "How often the active spool is read from Moonraker.",
+          "api_key": "Only fill in if Moonraker requires login (force_logins)."
         }
       },
       "reconfigure_printer": {
@@ -29,6 +36,13 @@
           "verify_ssl": "Verify SSL certificate",
           "poll_interval": "Active spool poll interval (seconds)",
           "api_key": "Moonraker API key (optional - only if Moonraker requires login)"
+        },
+        "data_description": {
+          "name": "How the printer is named in Home Assistant and in links/QR codes.",
+          "moonraker_url": "Moonraker address including the port, e.g. http://192.168.1.50:7125.",
+          "verify_ssl": "Turn off if Moonraker sits behind a reverse proxy with a self-signed certificate.",
+          "poll_interval": "How often the active spool is read from Moonraker.",
+          "api_key": "Only fill in if Moonraker requires login (force_logins)."
         }
       },
       "webhook": {
@@ -38,6 +52,11 @@
           "webhook_id": "Webhook ID (part of the URL - can be edited manually)",
           "local_only": "Local network only",
           "base_url": "Home Assistant address (leave empty to auto-detect)"
+        },
+        "data_description": {
+          "webhook_id": "Part of the URL; generated automatically, can be changed.",
+          "local_only": "The link will only work from the home network.",
+          "base_url": "QR codes are built from this address; empty = from Home Assistant's own settings."
         }
       },
       "reconfigure_webhook": {
@@ -47,6 +66,21 @@
           "webhook_id": "Webhook ID (part of the URL - can be edited manually)",
           "local_only": "Local network only",
           "base_url": "Home Assistant address (leave empty to auto-detect)"
+        },
+        "data_description": {
+          "webhook_id": "Part of the URL; generated automatically, can be changed.",
+          "local_only": "The link will only work from the home network.",
+          "base_url": "QR codes are built from this address; empty = from Home Assistant's own settings."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Moonraker again",
+        "description": "Moonraker for printer \"{name}\" rejected the API key. Enter a valid API key.",
+        "data": {
+          "api_key": "Moonraker API key"
+        },
+        "data_description": {
+          "api_key": "The key Moonraker expects in the X-Api-Key header."
         }
       }
     },
@@ -59,7 +93,64 @@
     },
     "abort": {
       "already_configured": "This is already configured.",
-      "reconfigure_successful": "The settings were updated."
+      "reconfigure_successful": "The settings were updated.",
+      "reauth_successful": "Sign-in restored."
+    }
+  },
+  "entity": {
+    "button": {
+      "set_active": {
+        "name": "Set active on {printer}"
+      },
+      "set_active_lane": {
+        "name": "Set active on {printer} ({lane})"
+      },
+      "clear_active": {
+        "name": "Clear active spool"
+      },
+      "clear_active_lane": {
+        "name": "Clear active spool ({lane})"
+      }
+    },
+    "select": {
+      "active_spool": {
+        "name": "Active spool"
+      },
+      "active_spool_lane": {
+        "name": "Active spool ({lane})"
+      }
+    },
+    "sensor": {
+      "active_spool_id": {
+        "name": "Active spool"
+      },
+      "lane_spool": {
+        "name": "Active spool ({lane})"
+      },
+      "webhook_url": {
+        "name": "QR webhook URL"
+      }
+    },
+    "binary_sensor": {
+      "filament_loaded": {
+        "name": "Filament loaded"
+      }
+    },
+    "image": {
+      "spool_qr": {
+        "name": "QR code"
+      },
+      "remove_qr": {
+        "name": "QR code to remove the active spool"
+      }
+    }
+  },
+  "exceptions": {
+    "moonraker_request_failed": {
+      "message": "Request to Moonraker failed: {error}"
+    },
+    "auth_failed": {
+      "message": "Moonraker rejected the API key."
     }
   }
 }
