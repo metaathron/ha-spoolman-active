@@ -214,6 +214,34 @@ async def async_detect_tool_count(
         1 for obj in objects if isinstance(obj, str) and _EXTRUDER_OBJECT_RE.match(obj)
     )
     has_print_task_config = "print_task_config" in objects
+    # Second source: the toolheads Snapmaker's filament_feed objects know
+    # about (extruder0..N). Take the larger count, so a missing/renamed
+    # "extruderN" object can't silently drop a toolhead.
+    if has_print_task_config:
+        try:
+            async with session.get(
+                f"{moonraker_url.rstrip('/')}/printer/objects/query"
+                "?filament_feed%20left&filament_feed%20right",
+                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
+                headers=_headers(api_key),
+                **_ssl_kwarg(verify_ssl),
+            ) as response:
+                response.raise_for_status()
+                feed_payload = _unwrap(await response.json())
+            feed_status = (
+                feed_payload.get("status", {}) if isinstance(feed_payload, dict) else {}
+            )
+            feed_tools = {
+                int(match.group(1) or 0)
+                for key in ("filament_feed left", "filament_feed right")
+                if isinstance(feed_status.get(key), dict)
+                for name in feed_status[key]
+                if (match := _EXTRUDER_OBJECT_RE.match(name))
+            }
+            if feed_tools:
+                extruder_count = max(extruder_count, max(feed_tools) + 1)
+        except (aiohttp.ClientError, TimeoutError, OSError, ValueError) as err:
+            _LOGGER.debug("Spoolman Active Spool: filament_feed query failed (%s)", err)
     _LOGGER.debug(
         "Spoolman Active Spool: %s - %d extruder object(s), print_task_config present: %s",
         moonraker_url,

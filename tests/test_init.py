@@ -13,6 +13,7 @@ from custom_components.spoolman_active_spool.diagnostics import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntry
 from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import client_response_error
@@ -27,6 +28,18 @@ TOOL_STATUS = {
     }
     for tool, spool_id in enumerate([30, 31, 21, None])
 }
+
+
+def _find_device(hass: HomeAssistant, identifier: tuple[str, str]) -> DeviceEntry | None:
+    """Look a device up by identifier (async_get_device is deprecated)."""
+    return next(
+        (
+            device
+            for device in dr.async_get(hass).devices
+            if identifier in device.identifiers
+        ),
+        None,
+    )
 
 
 def _patch_moonraker(*, tool_count: int | None, tool_status: dict | None = None):
@@ -62,11 +75,8 @@ async def test_single_toolhead_printer(
     await _setup(hass, printer_entry, _patch_moonraker(tool_count=1))
     assert printer_entry.state is ConfigEntryState.LOADED
 
-    registry = dr.async_get(hass)
-    assert registry.async_get_device(identifiers={(DOMAIN, printer_entry.entry_id)})
-    assert not registry.async_get_device(
-        identifiers={(DOMAIN, f"{printer_entry.entry_id}_tool_0")}
-    )
+    assert _find_device(hass, (DOMAIN, printer_entry.entry_id))
+    assert not _find_device(hass, (DOMAIN, f"{printer_entry.entry_id}_tool_0"))
 
     assert await hass.config_entries.async_unload(printer_entry.entry_id)
     assert printer_entry.state is ConfigEntryState.NOT_LOADED
@@ -83,16 +93,13 @@ async def test_multi_toolhead_printer(
     )
     assert printer_entry.state is ConfigEntryState.LOADED
 
-    device_registry = dr.async_get(hass)
-    printer_device = device_registry.async_get_device(
-        identifiers={(DOMAIN, printer_entry.entry_id)}
-    )
+    printer_device = _find_device(hass, (DOMAIN, printer_entry.entry_id))
     assert printer_device is not None
 
     entity_registry = er.async_get(hass)
     for tool in range(4):
-        tool_device = device_registry.async_get_device(
-            identifiers={(DOMAIN, f"{printer_entry.entry_id}_tool_{tool}")}
+        tool_device = _find_device(
+            hass, (DOMAIN, f"{printer_entry.entry_id}_tool_{tool}")
         )
         assert tool_device is not None
         assert tool_device.name == f"Snapmaker U1 - Tool {tool}"
