@@ -8,4 +8,4 @@
 # change together with pytest-homeassistant - Dependabot ignores habluetooth.
 pytest-homeassistant[bluetooth]==2026.12.3
 # Runtime requirement of the integration (see manifest.json)
-qrcode>=7.0
+qrcode>=8.3.1
