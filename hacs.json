@@ -1,5 +1,6 @@
 {
   "name": "Spoolman Active Spool (Moonraker)",
+  "hide_default_branch": true,
   "render_readme": true,
   "homeassistant": "2026.9.0",
   "zip_release": true,

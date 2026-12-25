@@ -4,14 +4,17 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: monthly
-    # pytest-homeassistant pins an exact Home Assistant release, which in turn
-    # pins habluetooth and friends. Those must only ever move together with the
-    # pytest-homeassistant version, so Dependabot must not bump them on its own.
-    ignore:
-      - dependency-name: habluetooth
-      - dependency-name: homeassistant
+    # Only the Home Assistant test package may be updated automatically. It
+    # brings the matching versions of everything it needs (habluetooth, ...).
+    # Runtime requirements have deliberately low minimums, so Dependabot must
+    # not touch them.
+    allow:
+      - dependency-name: "pytest-homeassistant"

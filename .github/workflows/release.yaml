@@ -1,15 +1,16 @@
 name: Release
 
-# Publishing a GitHub release builds spoolman_active_spool.zip (what hacs.json
-# `zip_release` / `filename` point at) and attaches it to the release.
+# Attaches <domain>.zip to a release. HACS installs it (see zip_release in
+# hacs.json) and GitHub counts its downloads.
 
 on:
   release:
     types: [published]
+  # Adds the archive to a release that already exists.
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to (re)build the ZIP for, e.g. v1.7.0"
+        description: Tag of an existing release, e.g. v1.0.0
         required: true
 
 permissions:
@@ -20,25 +21,28 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
-
-      - name: Check the tag matches manifest.json
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+      - name: Create the archive
         run: |
-          version="$(python3 -c "import json; print(json.load(open('custom_components/spoolman_active_spool/manifest.json'))['version'])")"
-          if [ "${TAG#v}" != "$version" ]; then
-            echo "::error::Tag $TAG does not match manifest.json version $version"
+          manifest=$(ls custom_components/*/manifest.json)
+          domain=$(jq -er .domain "$manifest")
+          version=$(jq -er .version "$manifest")
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "::warning::Version $version in manifest.json differs from the tag, using ${TAG#v}"
+            jq --arg version "${TAG#v}" '.version = $version' "$manifest" > "$RUNNER_TEMP/manifest.json"
+            cp "$RUNNER_TEMP/manifest.json" "$manifest"
+          fi
+          expected=$(jq -r '.filename // empty' hacs.json)
+          if [ -n "$expected" ] && [ "$expected" != "$domain.zip" ]; then
+            echo "::error::filename in hacs.json has to be $domain.zip"
             exit 1
           fi
-
-      - name: Build ZIP
-        run: |
-          cd custom_components/spoolman_active_spool
-          zip -r "$GITHUB_WORKSPACE/spoolman_active_spool.zip" . -x "__pycache__/*" "*.pyc"
-
-      - name: Attach ZIP to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" spoolman_active_spool.zip --clobber
+          cd "custom_components/$domain"
+          zip -r "$RUNNER_TEMP/$domain.zip" . -x '*__pycache__*'
+          echo "ARCHIVE=$RUNNER_TEMP/$domain.zip" >> "$GITHUB_ENV"
+      - name: Attach it to the release
+        run: gh release upload "$TAG" "$ARCHIVE" --clobber --repo "$GITHUB_REPOSITORY"
