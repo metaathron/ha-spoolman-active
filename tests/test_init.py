@@ -5,16 +5,17 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import aiohttp
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.spoolman_active_spool.const import DOMAIN
 from custom_components.spoolman_active_spool.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.device_registry import DeviceEntry
-from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import client_response_error
 
@@ -30,7 +31,9 @@ TOOL_STATUS = {
 }
 
 
-def _find_device(hass: HomeAssistant, identifier: tuple[str, str]) -> DeviceEntry | None:
+def _find_device(
+    hass: HomeAssistant, identifier: tuple[str, str]
+) -> DeviceEntry | None:
     """Look a device up by identifier (async_get_device is deprecated)."""
     return next(
         (

@@ -10,19 +10,18 @@ Two kinds of entry, chosen from a menu:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 import re
-from collections.abc import Mapping
 from typing import Any
 
 import aiohttp
-import voluptuous as vol
-
 from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig
+import voluptuous as vol
 
 from .const import (
     CONF_API_KEY,
@@ -74,11 +73,11 @@ def _connection_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_POLL_INTERVAL,
                 default=defaults.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
             ): NumberSelector(
-                NumberSelectorConfig(min=MIN_POLL_INTERVAL, max=3600, step=1, unit_of_measurement="s")
+                NumberSelectorConfig(
+                    min=MIN_POLL_INTERVAL, max=3600, step=1, unit_of_measurement="s"
+                )
             ),
-            vol.Optional(
-                CONF_API_KEY, default=defaults.get(CONF_API_KEY, "")
-            ): str,
+            vol.Optional(CONF_API_KEY, default=defaults.get(CONF_API_KEY, "")): str,
         }
     )
 
@@ -125,7 +124,9 @@ async def _validate_webhook_id(
     return None
 
 
-def _webhook_schema(hass: HomeAssistant, defaults: dict[str, Any] | None = None) -> vol.Schema:
+def _webhook_schema(
+    hass: HomeAssistant, defaults: dict[str, Any] | None = None
+) -> vol.Schema:
     defaults = defaults or {}
     local_only = defaults.get(CONF_LOCAL_ONLY, DEFAULT_LOCAL_ONLY)
     base_url_default = defaults.get(CONF_BASE_URL)
@@ -166,9 +167,7 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         if self._hub_exists():
             return await self.async_step_printer()
-        return self.async_show_menu(
-            step_id="user", menu_options=["printer", "webhook"]
-        )
+        return self.async_show_menu(step_id="user", menu_options=["printer", "webhook"])
 
     # --------------------------------------------------------- printer --
 
@@ -338,7 +337,9 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
             webhook_id = user_input[CONF_WEBHOOK_ID].strip()
             base_url = user_input.get(CONF_BASE_URL, "").strip().rstrip("/")
             unchanged = webhook_id == reconfigure_entry.data.get(CONF_WEBHOOK_ID)
-            error = await _validate_webhook_id(self.hass, webhook_id, unchanged=unchanged)
+            error = await _validate_webhook_id(
+                self.hass, webhook_id, unchanged=unchanged
+            )
             if error:
                 errors["base"] = error
             else:

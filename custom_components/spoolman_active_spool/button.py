@@ -21,7 +21,6 @@ import asyncio
 import logging
 
 import aiohttp
-
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -68,9 +67,7 @@ def _resolve_entity_id(
     (and therefore the desired entity_id) changed since it was first created.
     """
     desired_entity_id = f"{Platform.BUTTON}.{desired_object_id}"
-    existing_entity_id = ent_reg.async_get_entity_id(
-        Platform.BUTTON, DOMAIN, unique_id
-    )
+    existing_entity_id = ent_reg.async_get_entity_id(Platform.BUTTON, DOMAIN, unique_id)
 
     if existing_entity_id is None:
         return generate_entity_id("button.{}", desired_object_id, hass=hass)
@@ -112,9 +109,15 @@ async def async_setup_entry(
             return []
         known_device_ids.add(device.id)
         if not lanes:
-            return [SetActiveSpoolButton(hass, ent_reg, entry, coordinator, device, spool_id)]
+            return [
+                SetActiveSpoolButton(
+                    hass, ent_reg, entry, coordinator, device, spool_id
+                )
+            ]
         return [
-            SetActiveSpoolButton(hass, ent_reg, entry, coordinator, device, spool_id, lane=lane)
+            SetActiveSpoolButton(
+                hass, ent_reg, entry, coordinator, device, spool_id, lane=lane
+            )
             for lane in lanes
         ]
 
@@ -198,10 +201,14 @@ class SetActiveSpoolButton(ButtonEntity):
             self._attr_translation_placeholders = {"printer": entry.title}
             object_id = f"spoolman_spool_{spool_id}_set_active_{printer_slug}"
         else:
-            self._attr_unique_id = f"{entry.entry_id}_spool_{spool_id}_set_active_{lane}"
+            self._attr_unique_id = (
+                f"{entry.entry_id}_spool_{spool_id}_set_active_{lane}"
+            )
             self._attr_translation_key = "set_active_lane"
             self._attr_translation_placeholders = {"printer": entry.title, "lane": lane}
-            object_id = f"spoolman_spool_{spool_id}_set_active_{printer_slug}_{lane.lower()}"
+            object_id = (
+                f"spoolman_spool_{spool_id}_set_active_{printer_slug}_{lane.lower()}"
+            )
 
         # Show up on the Spoolman integration's own spool device without
         # owning/creating a device ourselves: since HA 2026.8 a device
@@ -217,7 +224,11 @@ class SetActiveSpoolButton(ButtonEntity):
         try:
             if self._lane is None:
                 await async_set_active_spool(
-                    self.hass, self._moonraker_url, self._verify_ssl, self._spool_id, self._api_key
+                    self.hass,
+                    self._moonraker_url,
+                    self._verify_ssl,
+                    self._spool_id,
+                    self._api_key,
                 )
             else:
                 await async_set_lane_spool(
@@ -288,11 +299,20 @@ class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEn
         try:
             if self._lane is None:
                 await async_set_active_spool(
-                    self.hass, self._moonraker_url, self._verify_ssl, None, self._api_key
+                    self.hass,
+                    self._moonraker_url,
+                    self._verify_ssl,
+                    None,
+                    self._api_key,
                 )
             else:
                 await async_set_lane_spool(
-                    self.hass, self._moonraker_url, self._verify_ssl, self._lane, None, self._api_key
+                    self.hass,
+                    self._moonraker_url,
+                    self._verify_ssl,
+                    self._lane,
+                    None,
+                    self._api_key,
                 )
         except aiohttp.ClientError as err:
             _LOGGER.error(

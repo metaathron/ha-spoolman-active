@@ -47,18 +47,17 @@ printer picker itself. Printers with no lanes are entirely unaffected;
 from __future__ import annotations
 
 import asyncio
+from functools import cache
 import html
+from ipaddress import ip_address
 import itertools
 import json
 import logging
-import re
-from functools import lru_cache
-from ipaddress import ip_address
 from pathlib import Path
+import re
 
 import aiohttp
 from aiohttp import web
-
 from homeassistant.components import webhook
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -332,7 +331,9 @@ _REEL_ICON_PATH = (
 
 # Spoolman's color_hex can be RRGGBB, or RRGGBBAA for translucent filaments
 # (also accept the short #RGB/#RGBA forms for safety).
-_HEX_COLOR_RE = re.compile(r"^#?[0-9a-fA-F]{3,4}$|^#?[0-9a-fA-F]{6}$|^#?[0-9a-fA-F]{8}$")
+_HEX_COLOR_RE = re.compile(
+    r"^#?[0-9a-fA-F]{3,4}$|^#?[0-9a-fA-F]{6}$|^#?[0-9a-fA-F]{8}$"
+)
 _DEFAULT_ICON_COLOR = "#8a8f98"
 
 # --- Localization: only hass.config.language decides (cs -> Czech, anything
@@ -346,7 +347,7 @@ _DEFAULT_ICON_COLOR = "#8a8f98"
 _TRANSLATIONS_DIR = Path(__file__).parent / "translations"
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load_strings(lang: str) -> dict:
     path = _TRANSLATIONS_DIR / f"webhook.{lang}.json"
     try:
@@ -361,7 +362,7 @@ def _load_strings(lang: str) -> dict:
 
 
 def _lang(hass: HomeAssistant) -> str:
-    """"cs" if the HA instance is set to Czech, otherwise "en"."""
+    """ "cs" if the HA instance is set to Czech, otherwise "en"."""
     configured = str(getattr(hass.config, "language", "") or "").lower()
     return "cs" if configured.startswith("cs") else "en"
 
@@ -475,10 +476,12 @@ def _normalize_color_hex(value: str | None) -> str | None:
 
 
 def _parse_multi_hexes(value: str | None) -> list[str]:
-    """"FF0000,00FF00" (Spoolman's multi_color_hexes format) -> ["#FF0000", "#00FF00"]."""
+    """ "FF0000,00FF00" (Spoolman's multi_color_hexes format) -> ["#FF0000", "#00FF00"]."""
     if not value:
         return []
-    colors = (_normalize_color_hex(part) for part in _MULTI_HEX_SPLIT_RE.split(value.strip()))
+    colors = (
+        _normalize_color_hex(part) for part in _MULTI_HEX_SPLIT_RE.split(value.strip())
+    )
     return [c for c in colors if c]
 
 
@@ -524,7 +527,11 @@ def _spool_icon_html(
             "</svg></span>"
         )
 
-    color = (colors[0] if colors else None) or _normalize_color_hex(color_hex) or _DEFAULT_ICON_COLOR
+    color = (
+        (colors[0] if colors else None)
+        or _normalize_color_hex(color_hex)
+        or _DEFAULT_ICON_COLOR
+    )
     return (
         f'<span class="{classes}" style="color:{html.escape(color)}">'
         '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">'
@@ -584,7 +591,8 @@ def _spool_card_html(hass: HomeAssistant, spool_id: int, lang: str) -> tuple[str
     rows = info["rows"]
     if rows:
         table_rows = "".join(
-            f"<tr><th>{html.escape(k)}</th><td>{html.escape(v)}</td></tr>" for k, v in rows
+            f"<tr><th>{html.escape(k)}</th><td>{html.escape(v)}</td></tr>"
+            for k, v in rows
         )
         # Collapsed by default (native <details>, no JS needed) - only
         # material/vendor/name stay visible above the fold.
@@ -601,8 +609,8 @@ def _spool_card_html(hass: HomeAssistant, spool_id: int, lang: str) -> tuple[str
         '<div class="spool-card">'
         f"{icon_html}"
         f"<h2>{html.escape(info['name'])}</h2>"
-        f"<p class=\"primary\">{html.escape(info['material'])} · {html.escape(info['vendor'])}</p>"
-        f"<p class=\"muted\">#{spool_id}</p>"
+        f'<p class="primary">{html.escape(info["material"])} · {html.escape(info["vendor"])}</p>'
+        f'<p class="muted">#{spool_id}</p>'
         f"{details_html}"
         "</div>"
     )
@@ -615,7 +623,9 @@ def _spool_status_badge(
     """(current_text, icon_html) for "what's currently loaded here" - shared
     by the printer picker and the per-lane picker below."""
     if spool_id is None:
-        return _t(lang, "empty_spool"), _spool_icon_html(None, "spool-badge", empty=True)
+        return _t(lang, "empty_spool"), _spool_icon_html(
+            None, "spool-badge", empty=True
+        )
     info = _spool_info(hass, spool_id, lang)
     if info is None:
         return (
@@ -632,7 +642,9 @@ def _spool_status_badge(
     return text, icon
 
 
-async def _printer_button_html(hass: HomeAssistant, entry: ConfigEntry, lang: str) -> str:
+async def _printer_button_html(
+    hass: HomeAssistant, entry: ConfigEntry, lang: str
+) -> str:
     coordinator = entry.runtime_data
     current_spool_id = coordinator.data.get("spool_id") if coordinator.data else None
     current_text, icon_html = _spool_status_badge(hass, current_spool_id, lang)
@@ -644,7 +656,9 @@ async def _printer_button_html(hass: HomeAssistant, entry: ConfigEntry, lang: st
         hass, coordinator.moonraker_url, coordinator.verify_ssl, coordinator.api_key
     )
     offline_badge = (
-        "" if online else f'<span class="printer-offline">{html.escape(_t(lang, "printer_offline"))}</span>'
+        ""
+        if online
+        else f'<span class="printer-offline">{html.escape(_t(lang, "printer_offline"))}</span>'
     )
 
     return (
@@ -662,12 +676,16 @@ async def _printer_button_html(hass: HomeAssistant, entry: ConfigEntry, lang: st
     )
 
 
-def _lane_button_html(hass: HomeAssistant, entry: ConfigEntry, lane: str, lang: str) -> str:
+def _lane_button_html(
+    hass: HomeAssistant, entry: ConfigEntry, lane: str, lang: str
+) -> str:
     """One lane's button in the (second-step) lane picker - same visual
     style as a printer button, showing what's currently in that lane."""
     coordinator = entry.runtime_data
     current_spool_id = (
-        coordinator.data.get("lane_spool_ids", {}).get(lane) if coordinator.data else None
+        coordinator.data.get("lane_spool_ids", {}).get(lane)
+        if coordinator.data
+        else None
     )
     current_text, icon_html = _spool_status_badge(hass, current_spool_id, lang)
     return (
@@ -697,7 +715,9 @@ async def _handle_get(
     _WebhookSpoolShowView, whose spool id comes from the URL path instead
     (to match Spoolman's own /spool/show/<id> shape)."""
     lang = _lang(hass)
-    raw_spool_id = path_spool_id if path_spool_id is not None else request.query.get("spool_id")
+    raw_spool_id = (
+        path_spool_id if path_spool_id is not None else request.query.get("spool_id")
+    )
     printer_stub = request.query.get("printer")
 
     spool_id: int | None = None
@@ -705,7 +725,11 @@ async def _handle_get(
         try:
             spool_id = int(raw_spool_id)
         except ValueError:
-            return _page(_t(lang, "title_error"), f"<p class='err'>{html.escape(_t(lang, 'err_invalid_id'))}</p>", lang)
+            return _page(
+                _t(lang, "title_error"),
+                f"<p class='err'>{html.escape(_t(lang, 'err_invalid_id'))}</p>",
+                lang,
+            )
 
     if printer_stub:
         # Deliberately side-effecting GET - see the module docstring for why
@@ -714,7 +738,9 @@ async def _handle_get(
         entry = _find_printer_by_stub(hass, printer_stub)
         if entry is None:
             err = _t(lang, "err_invalid_printer")
-            return _page(_t(lang, "title_error"), f"<p class='err'>{html.escape(err)}</p>", lang)
+            return _page(
+                _t(lang, "title_error"), f"<p class='err'>{html.escape(err)}</p>", lang
+            )
         lane = request.query.get("lane") or None
         return await _apply_or_ask_lane(hass, entry, spool_id, lang, lane)
 
@@ -726,7 +752,11 @@ async def _handle_get(
 
     _, info_html = _spool_card_html(hass, spool_id, lang)
     return await _render_picker(
-        hass, spool_id=spool_id, title=_t(lang, "title_set"), info_html=info_html, lang=lang
+        hass,
+        spool_id=spool_id,
+        title=_t(lang, "title_set"),
+        info_html=info_html,
+        lang=lang,
     )
 
 
@@ -743,7 +773,11 @@ async def _render_picker(
     buttons = "".join(
         await asyncio.gather(*(_printer_button_html(hass, p, lang) for p in printers))
     )
-    hidden = f'<input type="hidden" name="spool_id" value="{spool_id}">' if spool_id is not None else ""
+    hidden = (
+        f'<input type="hidden" name="spool_id" value="{spool_id}">'
+        if spool_id is not None
+        else ""
+    )
     prompt = _t(lang, "prompt_remove" if spool_id is None else "prompt_set")
     body = (
         f"{info_html}"
@@ -766,11 +800,17 @@ def _render_lane_picker(
     """Second-step picker for a printer with AFC lanes - shown once the
     printer is known but which lane isn't yet."""
     hidden = (
-        (f'<input type="hidden" name="spool_id" value="{spool_id}">' if spool_id is not None else "")
+        (
+            f'<input type="hidden" name="spool_id" value="{spool_id}">'
+            if spool_id is not None
+            else ""
+        )
         + f'<input type="hidden" name="printer_entry_id" value="{html.escape(entry.entry_id)}">'
     )
     prompt = _t(
-        lang, "prompt_remove_lane" if spool_id is None else "prompt_set_lane", printer=entry.title
+        lang,
+        "prompt_remove_lane" if spool_id is None else "prompt_set_lane",
+        printer=entry.title,
     )
     buttons = "".join(_lane_button_html(hass, entry, lane, lang) for lane in lanes)
     body = (
@@ -803,7 +843,9 @@ async def _apply_or_ask_lane(
     if lane:
         if lane not in lanes:
             err = _t(lang, "err_invalid_lane")
-            return _page(_t(lang, "title_error"), f"<p class='err'>{html.escape(err)}</p>", lang)
+            return _page(
+                _t(lang, "title_error"), f"<p class='err'>{html.escape(err)}</p>", lang
+            )
         return await _apply_spool_and_render(hass, entry, spool_id, lang, lane=lane)
 
     info_html = ""
@@ -822,7 +864,11 @@ async def _handle_post(hass: HomeAssistant, request: web.Request) -> web.Respons
         try:
             spool_id = int(str(raw_spool_id))
         except ValueError:
-            return _page(_t(lang, "title_error"), f"<p class='err'>{html.escape(_t(lang, 'err_invalid_id'))}</p>", lang)
+            return _page(
+                _t(lang, "title_error"),
+                f"<p class='err'>{html.escape(_t(lang, 'err_invalid_id'))}</p>",
+                lang,
+            )
 
     entry_id = form.get("printer_entry_id")
     entry = hass.config_entries.async_get_entry(str(entry_id)) if entry_id else None
@@ -832,7 +878,9 @@ async def _handle_post(hass: HomeAssistant, request: web.Request) -> web.Respons
         or entry.state is not ConfigEntryState.LOADED
     ):
         err = _t(lang, "err_invalid_printer")
-        return _page(_t(lang, "title_error"), f"<p class='err'>{html.escape(err)}</p>", lang)
+        return _page(
+            _t(lang, "title_error"), f"<p class='err'>{html.escape(err)}</p>", lang
+        )
 
     lane = form.get("lane")
     lane = str(lane) if lane else None
@@ -892,10 +940,14 @@ async def _apply_spool_and_render(
     await coordinator.async_request_refresh()
 
     if lane is None:
-        current_spool_id = coordinator.data.get("spool_id") if coordinator.data else None
+        current_spool_id = (
+            coordinator.data.get("spool_id") if coordinator.data else None
+        )
     else:
         current_spool_id = (
-            coordinator.data.get("lane_spool_ids", {}).get(lane) if coordinator.data else None
+            coordinator.data.get("lane_spool_ids", {}).get(lane)
+            if coordinator.data
+            else None
         )
     if current_spool_id is not None:
         current_label, _ = _spool_card_html(hass, current_spool_id, lang)
@@ -904,7 +956,7 @@ async def _apply_spool_and_render(
         current_text = _t(lang, "no_active_spool")
 
     current_line = _t(lang, "current_on", printer=printer_label, spool=current_text)
-    body = f"{status_html}<p class=\"muted-line\">{html.escape(current_line)}</p>"
+    body = f'{status_html}<p class="muted-line">{html.escape(current_line)}</p>'
     return _page(_t(lang, "title_result"), body, lang)
 
 
@@ -942,7 +994,9 @@ async def async_register_webhook(hass: HomeAssistant, entry: ConfigEntry) -> Non
     entry.async_on_unload(lambda: webhook.async_unregister(hass, webhook_id))
 
 
-def _find_hub_entry_by_webhook_id(hass: HomeAssistant, webhook_id: str) -> ConfigEntry | None:
+def _find_hub_entry_by_webhook_id(
+    hass: HomeAssistant, webhook_id: str
+) -> ConfigEntry | None:
     """The hub entry whose configured webhook_id matches the URL's path
     segment - this view isn't registered through the webhook component, so
     it has to resolve this itself instead of getting it handed in."""
@@ -987,10 +1041,14 @@ class _WebhookSpoolShowView(HomeAssistantView):
     name = "api:spoolman_active_spool:webhook_spool_show"
     requires_auth = False
 
-    async def get(self, request: web.Request, webhook_id: str, spool_id: str) -> web.Response:
+    async def get(
+        self, request: web.Request, webhook_id: str, spool_id: str
+    ) -> web.Response:
         return await self._handle(request, webhook_id, spool_id, method="GET")
 
-    async def post(self, request: web.Request, webhook_id: str, spool_id: str) -> web.Response:
+    async def post(
+        self, request: web.Request, webhook_id: str, spool_id: str
+    ) -> web.Response:
         # The picker form posts back to this same URL with no "action="
         # attribute; the actual spool id travels in its hidden field
         # (rendered by _render_picker from the GET above), so the path's
@@ -1006,7 +1064,9 @@ class _WebhookSpoolShowView(HomeAssistantView):
         if entry is None:
             return web.Response(status=404)
 
-        if entry.data.get(CONF_LOCAL_ONLY, DEFAULT_LOCAL_ONLY) and not _is_local_request(request):
+        if entry.data.get(
+            CONF_LOCAL_ONLY, DEFAULT_LOCAL_ONLY
+        ) and not _is_local_request(request):
             _LOGGER.warning(
                 "Spoolman Active Spool: rejected non-local /spool/show request for webhook %s",
                 webhook_id,

@@ -14,9 +14,6 @@ from __future__ import annotations
 import io
 import logging
 
-import qrcode
-import qrcode.image.svg
-
 from homeassistant.components.image import Image, ImageEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
@@ -24,6 +21,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntry, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
+import qrcode
+import qrcode.image.svg
 
 from .spoolman_registry import (
     iter_devices,

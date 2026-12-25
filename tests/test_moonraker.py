@@ -5,12 +5,12 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import aiohttp
+from homeassistant.core import HomeAssistant
 
 from custom_components.spoolman_active_spool.moonraker import (
     async_detect_tool_count,
     async_get_tool_status,
 )
-from homeassistant.core import HomeAssistant
 
 from .conftest import (
     PRINTER_URL,
@@ -20,7 +20,9 @@ from .conftest import (
     FakeSession,
 )
 
-SESSION_PATH = "custom_components.spoolman_active_spool.moonraker.async_get_clientsession"
+SESSION_PATH = (
+    "custom_components.spoolman_active_spool.moonraker.async_get_clientsession"
+)
 
 
 async def test_detect_four_toolheads(hass: HomeAssistant) -> None:
@@ -59,9 +61,7 @@ async def test_detect_uses_filament_feed_as_second_source(
     hass: HomeAssistant,
 ) -> None:
     """A missing extruder3 object does not drop the fourth toolhead."""
-    objects = {
-        "objects": ["extruder", "extruder1", "extruder2", "print_task_config"]
-    }
+    objects = {"objects": ["extruder", "extruder1", "extruder2", "print_task_config"]}
     session = FakeSession(
         [("/printer/objects/list", objects), ("filament_feed", U1_FEED_ONLY)]
     )

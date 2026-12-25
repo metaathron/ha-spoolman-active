@@ -5,7 +5,11 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import aiohttp
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.spoolman_active_spool.const import (
     CONF_API_KEY,
@@ -17,10 +21,6 @@ from custom_components.spoolman_active_spool.const import (
     DOMAIN,
     ENTRY_TYPE_PRINTER,
 )
-from homeassistant.config_entries import SOURCE_USER
-from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import PRINTER_URL, client_response_error
 

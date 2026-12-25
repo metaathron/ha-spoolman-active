@@ -17,13 +17,20 @@ custom extra field) shows up.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import logging
-from typing import Any, Callable
+from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -169,7 +176,13 @@ async def async_setup_entry(
                 async_add_entities(
                     [
                         MirrorSensor(
-                            hass, entry, coordinator, dev_reg, ent_reg, suffix, tool=tool
+                            hass,
+                            entry,
+                            coordinator,
+                            dev_reg,
+                            ent_reg,
+                            suffix,
+                            tool=tool,
                         )
                     ]
                 )
@@ -270,8 +283,10 @@ class MirrorSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
             return None
         if self._tool is None:
             return self.coordinator.data.get("spool_id")
-        return self.coordinator.data.get("tool_status", {}).get(self._tool, {}).get(
-            "spool_id"
+        return (
+            self.coordinator.data.get("tool_status", {})
+            .get(self._tool, {})
+            .get("spool_id")
         )
 
     def _id_picture_override(self) -> str | None:
@@ -434,7 +449,9 @@ class LaneSpoolSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
             self._attr_native_value = spool_id
             device = find_spool_device(self._dev_reg, spool_id)
             if device is not None:
-                self._attr_extra_state_attributes = spool_all_attrs(self._hass, device.id)
+                self._attr_extra_state_attributes = spool_all_attrs(
+                    self._hass, device.id
+                )
                 self._attr_entity_picture = spool_entity_picture(self._hass, device.id)
             else:
                 self._attr_extra_state_attributes = {}

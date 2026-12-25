@@ -11,7 +11,6 @@ import re
 from typing import Any
 
 import aiohttp
-
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -39,7 +38,10 @@ def _unwrap(payload: Any) -> dict[str, Any]:
 
 
 async def async_get_spoolman_status(
-    hass: HomeAssistant, moonraker_url: str, verify_ssl: bool, api_key: str | None = None
+    hass: HomeAssistant,
+    moonraker_url: str,
+    verify_ssl: bool,
+    api_key: str | None = None,
 ) -> dict[str, Any]:
     """GET /server/spoolman/status - spool_id, spoolman_connected, pending_reports."""
     session = async_get_clientsession(hass)
@@ -55,7 +57,10 @@ async def async_get_spoolman_status(
 
 
 async def async_check_online(
-    hass: HomeAssistant, moonraker_url: str, verify_ssl: bool, api_key: str | None = None
+    hass: HomeAssistant,
+    moonraker_url: str,
+    verify_ssl: bool,
+    api_key: str | None = None,
 ) -> bool:
     """Best-effort liveness check for the webhook picker page's "offline"
     hint - hits Moonraker's own /server/info with a short timeout. Any
@@ -77,7 +82,10 @@ async def async_check_online(
 
 
 async def async_list_afc_lanes(
-    hass: HomeAssistant, moonraker_url: str, verify_ssl: bool, api_key: str | None = None
+    hass: HomeAssistant,
+    moonraker_url: str,
+    verify_ssl: bool,
+    api_key: str | None = None,
 ) -> list[str]:
     """Auto-detect AFC lanes (e.g. a 4-extruder Snapmaker U1's E0-E3, via the
     AFC-Lite stub or the full AFC-Klipper-Add-On) by listing Klipper's
@@ -102,7 +110,7 @@ async def async_list_afc_lanes(
     except (aiohttp.ClientError, TimeoutError, OSError) as err:
         _LOGGER.debug(
             "Spoolman Active Spool: /printer/objects/list request to %s failed (%s) - "
-            "treating as \"no AFC lanes detected\" for now",
+            'treating as "no AFC lanes detected" for now',
             moonraker_url,
             err,
         )
@@ -110,11 +118,13 @@ async def async_list_afc_lanes(
 
     objects = payload.get("objects", []) if isinstance(payload, dict) else []
     lanes = sorted(
-        obj[len(AFC_LANE_OBJECT_PREFIX):]
+        obj[len(AFC_LANE_OBJECT_PREFIX) :]
         for obj in objects
         if isinstance(obj, str) and obj.startswith(AFC_LANE_OBJECT_PREFIX)
     )
-    afc_related = [obj for obj in objects if isinstance(obj, str) and "afc" in obj.lower()]
+    afc_related = [
+        obj for obj in objects if isinstance(obj, str) and "afc" in obj.lower()
+    ]
     _LOGGER.debug(
         "Spoolman Active Spool: %s - %d printer object(s) total, AFC-related: %s, "
         "matched as lanes (prefix %r): %s",
@@ -171,7 +181,10 @@ _EXTRUDER_OBJECT_RE = re.compile(r"^extruder(\d*)$")
 
 
 async def async_detect_tool_count(
-    hass: HomeAssistant, moonraker_url: str, verify_ssl: bool, api_key: str | None = None
+    hass: HomeAssistant,
+    moonraker_url: str,
+    verify_ssl: bool,
+    api_key: str | None = None,
 ) -> int | None:
     """How many real toolheads this printer has, and whether it exposes
     Snapmaker's own "print_task_config" object - the only place this
@@ -308,7 +321,9 @@ async def async_get_tool_status(
     status = payload.get("status", {}) if isinstance(payload, dict) else {}
 
     config = status.get("print_task_config", {})
-    raw_spool_ids = config.get("filament_spool_id", []) if isinstance(config, dict) else []
+    raw_spool_ids = (
+        config.get("filament_spool_id", []) if isinstance(config, dict) else []
+    )
     for tool in range(tool_count):
         raw = raw_spool_ids[tool] if tool < len(raw_spool_ids) else None
         try:

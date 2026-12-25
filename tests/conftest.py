@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import aiohttp
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.spoolman_active_spool.const import (
     CONF_API_KEY,
@@ -17,7 +18,6 @@ from custom_components.spoolman_active_spool.const import (
     DOMAIN,
     ENTRY_TYPE_PRINTER,
 )
-from pytest_homeassistant.common import MockConfigEntry
 
 PRINTER_URL = "http://printer.local:7125"
 

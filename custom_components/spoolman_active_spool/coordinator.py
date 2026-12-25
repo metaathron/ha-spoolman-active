@@ -8,11 +8,10 @@ spoolman_registry.py.
 
 from __future__ import annotations
 
-import logging
 from datetime import timedelta
+import logging
 
 import aiohttp
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -140,7 +139,11 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
         if self.lanes:
             try:
                 lane_spool_ids = await async_get_afc_lane_spool_ids(
-                    self.hass, self.moonraker_url, self.verify_ssl, self.lanes, self.api_key
+                    self.hass,
+                    self.moonraker_url,
+                    self.verify_ssl,
+                    self.lanes,
+                    self.api_key,
                 )
             except (aiohttp.ClientError, TimeoutError) as err:
                 _LOGGER.debug(

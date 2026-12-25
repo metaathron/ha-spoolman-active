@@ -77,8 +77,6 @@ def iter_spool_devices(device_reg: dr.DeviceRegistry):
             yield spool_id, device
 
 
-
-
 @dataclass
 class SpoolSourceEntity:
     """One entity that belongs to a Spoolman spool device."""
@@ -108,7 +106,7 @@ def spool_source_entities(
         object_id = entry.entity_id.split(".", 1)[-1]
         if not object_id.startswith(prefix):
             continue
-        suffix = object_id[len(prefix):]
+        suffix = object_id[len(prefix) :]
         if not suffix:
             continue
         results.append(

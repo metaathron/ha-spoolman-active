@@ -14,7 +14,6 @@ import asyncio
 import logging
 
 import aiohttp
-
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
@@ -90,7 +89,9 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
             self._attr_unique_id = f"{entry.entry_id}_active_spool_select_{lane}"
             self._attr_translation_key = "active_spool_lane"
             self._attr_translation_placeholders = {"lane": lane}
-            self.entity_id = f"select.spoolman_active_{printer_slug}_{lane.lower()}_spool"
+            self.entity_id = (
+                f"select.spoolman_active_{printer_slug}_{lane.lower()}_spool"
+            )
 
         self._attr_device_info = DeviceInfo(
             identifiers={printer_device_identifier(entry.entry_id)},
@@ -161,7 +162,9 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
         self.async_write_ha_state()
 
     async def async_select_option(self, option: str) -> None:
-        spool_id = None if option == NO_SELECTION else self._spool_id_by_label.get(option)
+        spool_id = (
+            None if option == NO_SELECTION else self._spool_id_by_label.get(option)
+        )
         if option != NO_SELECTION and spool_id is None:
             _LOGGER.warning(
                 "Spoolman Active Spool (%s): unknown option %s selected",
@@ -173,7 +176,11 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
         try:
             if self._lane is None:
                 await async_set_active_spool(
-                    self._hass, self._moonraker_url, self._verify_ssl, spool_id, self._api_key
+                    self._hass,
+                    self._moonraker_url,
+                    self._verify_ssl,
+                    spool_id,
+                    self._api_key,
                 )
             else:
                 await async_set_lane_spool(

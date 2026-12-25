@@ -72,7 +72,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) 
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: ActiveSpoolConfigEntry
+) -> bool:
     """Unload a config entry."""
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_PRINTER)
     platforms = PLATFORMS_HUB if entry_type == ENTRY_TYPE_HUB else PLATFORMS_PRINTER

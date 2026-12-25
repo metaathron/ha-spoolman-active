@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from custom_components.spoolman_active_spool.const import DOMAIN
-from custom_components.spoolman_active_spool.image import SpoolQrImage
-from custom_components.spoolman_active_spool.sensor import _coerce_mirrored_value
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.spoolman_active_spool.const import DOMAIN
+from custom_components.spoolman_active_spool.image import SpoolQrImage
+from custom_components.spoolman_active_spool.sensor import _coerce_mirrored_value
 
 
 def test_coerce_timestamp_to_datetime() -> None:

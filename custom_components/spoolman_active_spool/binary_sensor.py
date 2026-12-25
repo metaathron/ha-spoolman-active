@@ -18,7 +18,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .coordinator import ActiveSpoolCoordinator
 from .spoolman_registry import printer_object_id, printer_tool_device_identifier
 
-
 # Read-only entities fed by the coordinator - no limit on parallel updates.
 PARALLEL_UPDATES = 0
 
