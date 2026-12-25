@@ -1,3 +1,9 @@
+## Unreleased
+
+### Development
+
+- Added linting and checks of the release package and translations. No user-visible change.
+
 ## v1.7.0
 
 ### New
@@ -93,3 +99,24 @@ No action needed. If you had spool devices showing up unnamed, reload this integ
 ### Upgrading
 
 No action needed - existing links and QR codes keep working exactly as before.
+
+## v1.2.0
+
+- New "QR links (webhook)" config entry: scan a spool's QR code to open a
+  page and pick which printer to set it active on, localized (cs/en) and
+  mobile-friendly. A separate QR code clears a printer's active spool, and
+  a `printer=` link can apply either action directly for your own
+  automations/NFC tags.
+- Adds a QR-code image entity per spool, a "remove active spool" QR
+  entity, and a diagnostic sensor with the webhook URL.
+- Fixes material/vendor/name/colour lookup (used by this page and the
+  printer's spool dropdown), which was reading entities that don't exist.
+- README updated; version bumped to 1.2.0.
+
+## v1.1.0
+
+feat: add per-printer active spool device, sensors, select and clear …
+
+## v1.0.0
+
+Initial release
