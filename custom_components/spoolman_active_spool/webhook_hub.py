@@ -64,7 +64,11 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.network import NoURLAvailableError, get_url
+from homeassistant.helpers.network import (
+    NoURLAvailableError,
+    get_url,
+    is_cloud_connection,
+)
 from homeassistant.util.network import is_local
 
 from .const import (
@@ -1009,8 +1013,11 @@ def _find_hub_entry_by_webhook_id(
     return None
 
 
-def _is_local_request(request: web.Request) -> bool:
+def _is_local_request(hass: HomeAssistant, request: web.Request) -> bool:
     """Same check the webhook component itself applies for local_only."""
+    # Requests through Home Assistant Cloud arrive from a local address.
+    if request.remote is None or is_cloud_connection(hass):
+        return False
     try:
         remote = ip_address(request.remote)
     except ValueError:
@@ -1066,7 +1073,7 @@ class _WebhookSpoolShowView(HomeAssistantView):
 
         if entry.data.get(
             CONF_LOCAL_ONLY, DEFAULT_LOCAL_ONLY
-        ) and not _is_local_request(request):
+        ) and not _is_local_request(hass, request):
             _LOGGER.warning(
                 "Spoolman Active Spool: rejected non-local /spool/show request for webhook %s",
                 webhook_id,

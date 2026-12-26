@@ -20,7 +20,13 @@ from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 import voluptuous as vol
 
 from .const import (
@@ -45,6 +51,9 @@ from .const import (
 from .webhook_hub import resolve_base_url_value
 
 _LOGGER = logging.getLogger(__name__)
+
+# Hidden while typing; the eye icon in the field shows the value.
+SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 WEBHOOK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
@@ -77,7 +86,7 @@ def _connection_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     min=MIN_POLL_INTERVAL, max=3600, step=1, unit_of_measurement="s"
                 )
             ),
-            vol.Optional(CONF_API_KEY, default=defaults.get(CONF_API_KEY, "")): str,
+            vol.Optional(CONF_API_KEY, default=defaults.get(CONF_API_KEY, "")): SECRET,
         }
     )
 
@@ -292,7 +301,7 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
+            data_schema=vol.Schema({vol.Required(CONF_API_KEY): SECRET}),
             description_placeholders={"name": reauth_entry.title},
             errors=errors,
         )
