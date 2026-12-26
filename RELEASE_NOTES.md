@@ -1,8 +1,17 @@
 ## Unreleased
 
+### Fixed
+
+- **Security:** the `/spool/show/<id>` address of the QR hub ignored the *local only* option for requests through Home Assistant Cloud. Anyone who knew the webhook ID could change the active spool from the internet.
+
+### Changed
+
+- The API key field hides the key; the eye icon shows it.
+
 ### Development
 
-- Added linting and checks of the release package and translations. No user-visible change.
+- Tightened the permissions of the GitHub workflows, pinned the actions they use and added a security policy.
+- Added linting and checks of the release package and translations.
 
 ## v1.7.0
 
