@@ -21,7 +21,11 @@ from homeassistant.helpers import device_registry as dr
 from .const import CONF_ENTRY_TYPE, ENTRY_TYPE_HUB, ENTRY_TYPE_PRINTER
 from .coordinator import ActiveSpoolConfigEntry, ActiveSpoolCoordinator
 from .spoolman_registry import printer_device_identifier, remove_legacy_spool_devices
-from .webhook_hub import async_register_spool_show_view, async_register_webhook
+from .webhook_hub import (
+    async_load_strings,
+    async_register_spool_show_view,
+    async_register_webhook,
+)
 
 PLATFORMS_PRINTER: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -37,6 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) 
     entry_type = entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_PRINTER)
 
     if entry_type == ENTRY_TYPE_HUB:
+        await async_load_strings(hass)
         await async_register_webhook(hass, entry)
         async_register_spool_show_view(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS_HUB)

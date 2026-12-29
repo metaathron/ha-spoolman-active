@@ -365,6 +365,16 @@ def _load_strings(lang: str) -> dict:
         return {}
 
 
+async def async_load_strings(hass: HomeAssistant) -> None:
+    """Fill the cache of _load_strings() without blocking the event loop."""
+
+    def _load() -> None:
+        for lang in ("en", "cs"):
+            _load_strings(lang)
+
+    await hass.async_add_executor_job(_load)
+
+
 def _lang(hass: HomeAssistant) -> str:
     """ "cs" if the HA instance is set to Czech, otherwise "en"."""
     configured = str(getattr(hass.config, "language", "") or "").lower()
