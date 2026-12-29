@@ -7,15 +7,18 @@ from unittest.mock import AsyncMock, patch
 import aiohttp
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntry
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.spoolman_active_spool.const import DOMAIN
 from custom_components.spoolman_active_spool.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.spoolman_active_spool.select import NO_SELECTION
 
 from .conftest import client_response_error
 
@@ -175,3 +178,37 @@ async def test_diagnostics_redacts_secrets(
 
     assert diagnostics["entry"]["api_key"] == "**REDACTED**"
     assert diagnostics["coordinator"]["tool_count"] == 1
+
+
+PLATFORM = "custom_components.spoolman_active_spool"
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "entity_id", "data"),
+    [
+        ("button", "press", "button.spoolman_active_snapmaker_u1_spool_clear", {}),
+        (
+            "select",
+            "select_option",
+            "select.spoolman_active_snapmaker_u1_spool",
+            {"option": NO_SELECTION},
+        ),
+    ],
+)
+async def test_timeout_of_an_action_is_explained(
+    hass: HomeAssistant,
+    printer_entry: MockConfigEntry,
+    domain: str,
+    service: str,
+    entity_id: str,
+    data: dict[str, str],
+) -> None:
+    """A printer that is off does not answer at all."""
+    await _setup(hass, printer_entry, _patch_moonraker(tool_count=1))
+    with (
+        patch(f"{PLATFORM}.{domain}.async_set_active_spool", side_effect=TimeoutError),
+        pytest.raises(HomeAssistantError, match="Moonraker failed: TimeoutError"),
+    ):
+        await hass.services.async_call(
+            domain, service, {"entity_id": entity_id, **data}, blocking=True
+        )

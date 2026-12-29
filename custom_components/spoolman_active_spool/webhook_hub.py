@@ -81,7 +81,12 @@ from .const import (
     ENTRY_TYPE_HUB,
     ENTRY_TYPE_PRINTER,
 )
-from .moonraker import async_check_online, async_set_active_spool, async_set_lane_spool
+from .moonraker import (
+    async_check_online,
+    async_set_active_spool,
+    async_set_lane_spool,
+    error_text,
+)
 from .spoolman_registry import (
     find_spool_device,
     printer_entries,
@@ -938,9 +943,9 @@ async def _apply_spool_and_render(
                 spool_id,
                 coordinator.api_key,
             )
-    except aiohttp.ClientError as err:
+    except (aiohttp.ClientError, TimeoutError) as err:
         action = _t(lang, "action_remove" if spool_id is None else "action_set")
-        msg = _t(lang, "err_action_failed", action=action, err=str(err))
+        msg = _t(lang, "err_action_failed", action=action, err=error_text(err))
         status_html = f'<div class="status err">❌ {html.escape(msg)}</div>'
     else:
         if spool_id is None:

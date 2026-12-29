@@ -25,7 +25,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import ActiveSpoolCoordinator
-from .moonraker import async_set_active_spool, async_set_lane_spool
+from .moonraker import async_set_active_spool, async_set_lane_spool, error_text
 from .spoolman_registry import (
     iter_spool_devices,
     printer_device_identifier,
@@ -191,7 +191,7 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
                     spool_id,
                     self._api_key,
                 )
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.error(
                 "Failed to set active spool on %s%s: %s",
                 self._moonraker_url,
@@ -201,7 +201,7 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="moonraker_request_failed",
-                translation_placeholders={"error": str(err)},
+                translation_placeholders={"error": error_text(err)},
             ) from err
 
         self._attr_current_option = option

@@ -30,6 +30,11 @@ def _headers(api_key: str | None) -> dict[str, str]:
     return {"X-Api-Key": api_key} if api_key else {}
 
 
+def error_text(err: Exception) -> str:
+    """Describe a failed request; a timeout has no text of its own."""
+    return str(err) or type(err).__name__
+
+
 def _unwrap(payload: Any) -> dict[str, Any]:
     """Moonraker wraps HTTP responses as {"result": {...}}."""
     if isinstance(payload, dict) and "result" in payload:
