@@ -5,10 +5,11 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import patch
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
-from .conftest import FakeSession
+from .conftest import FakeSession, client_response_error
 from .test_moonraker import SESSION_PATH
 
 LANE_SENSOR = "sensor.spoolman_active_snapmaker_u1_e0_spool"
@@ -33,3 +34,17 @@ async def test_lane_sensor_survives_a_restart(
         assert await hass.config_entries.async_reload(printer_entry.entry_id)
         await hass.async_block_till_done()
     assert hass.states.get(LANE_SENSOR).state == "7"
+
+
+async def test_rejected_api_key_at_startup(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """Moonraker refuses every request, not only the one for the status."""
+    printer_entry.add_to_hass(hass)
+    session = FakeSession([("", client_response_error(401))])
+    with patch(SESSION_PATH, return_value=session):
+        await hass.config_entries.async_setup(printer_entry.entry_id)
+        await hass.async_block_till_done()
+    assert printer_entry.state is ConfigEntryState.SETUP_ERROR
+    (flow,) = hass.config_entries.flow.async_progress()
+    assert flow["context"]["source"] == "reauth"

@@ -78,6 +78,34 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
         )
 
     async def _async_update_data(self) -> dict:
+        # First, because only this request tells a rejected API key apart.
+        try:
+            status = await async_get_spoolman_status(
+                self.hass, self.moonraker_url, self.verify_ssl, self.api_key
+            )
+        except (aiohttp.ClientError, TimeoutError) as err:
+            # Moonraker rejecting our credentials is not a transient hiccup:
+            # start Home Assistant's reauth flow so the user can enter a
+            # valid API key.
+            if isinstance(err, aiohttp.ClientResponseError) and err.status in (
+                401,
+                403,
+            ):
+                raise ConfigEntryAuthFailed(
+                    translation_domain=DOMAIN, translation_key="auth_failed"
+                ) from err
+            # Keep the last known spool_id instead of flipping every entity
+            # to unavailable on a transient Moonraker hiccup.
+            if self.data is not None:
+                _LOGGER.debug(
+                    "Spoolman Active Spool (%s): status request failed (%s), "
+                    "keeping last known data",
+                    self.entry.title,
+                    err,
+                )
+                return self.data
+            raise UpdateFailed(str(err)) from err
+
         if not self._lanes_detected:
             self.lanes = await async_list_afc_lanes(
                 self.hass, self.moonraker_url, self.verify_ssl, self.api_key
@@ -107,33 +135,6 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
                     self.entry.title,
                     self.tool_count,
                 )
-
-        try:
-            status = await async_get_spoolman_status(
-                self.hass, self.moonraker_url, self.verify_ssl, self.api_key
-            )
-        except (aiohttp.ClientError, TimeoutError) as err:
-            # Moonraker rejecting our credentials is not a transient hiccup:
-            # start Home Assistant's reauth flow so the user can enter a
-            # valid API key.
-            if isinstance(err, aiohttp.ClientResponseError) and err.status in (
-                401,
-                403,
-            ):
-                raise ConfigEntryAuthFailed(
-                    translation_domain=DOMAIN, translation_key="auth_failed"
-                ) from err
-            # Keep the last known spool_id instead of flipping every entity
-            # to unavailable on a transient Moonraker hiccup.
-            if self.data is not None:
-                _LOGGER.debug(
-                    "Spoolman Active Spool (%s): status request failed (%s), "
-                    "keeping last known data",
-                    self.entry.title,
-                    err,
-                )
-                return self.data
-            raise UpdateFailed(str(err)) from err
 
         lane_spool_ids: dict[str, int | None] = {}
         if self.lanes:
