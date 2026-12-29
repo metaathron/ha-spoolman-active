@@ -65,7 +65,7 @@ of each as you need:
 The printer's name, URL, SSL verification and poll interval can be changed
 later from the integration's **Reconfigure** option, without needing to
 remove and re-add it. Renaming the printer also renames the buttons'
-`entity_id`. The printer's slugified name (`<printer>` below - spaces →
+`entity_id`, except for those you changed yourself. The printer's slugified name (`<printer>` below - spaces →
 underscores, diacritics stripped, e.g. "Voron 2.4" → `voron_24`) is what
 identifies it in webhook URLs.
 
@@ -154,6 +154,20 @@ Configurable from the same menu:
 - **Local network only** - restrict the webhook to LAN requests.
 - **Home Assistant address** - used to build the QR codes' URLs; leave empty
   to auto-detect from Home Assistant's own configured URL.
+
+#### Who can see and use the webhook URL
+
+The URL is meant to be shared: it is printed on the spools as a QR code and
+needed for NFC tags and for Spoolman's own labels. That is why the
+`sensor.spoolman_qr_webhook_url` sensor and the `url` attribute of the QR codes
+show it. Hiding it there would not keep it from the users of Home Assistant,
+because all of them can open the QR code itself.
+
+Whoever knows the URL can see the spools and printers on the page and change the
+active spool, nothing else. With **Local network only**, which is on by default,
+that works only from your network. To make the old URL and all codes with it
+stop working, change the webhook ID in **Reconfigure**. Diagnostics never
+contain the ID, because people attach them to public issues.
 
 #### Two URL shapes, same result
 
