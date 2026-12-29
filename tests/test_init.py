@@ -20,7 +20,7 @@ from custom_components.spoolman_active_spool.diagnostics import (
 )
 from custom_components.spoolman_active_spool.select import NO_SELECTION
 
-from .conftest import client_response_error
+from .conftest import add_spool, client_response_error
 
 COORD = "custom_components.spoolman_active_spool.coordinator"
 
@@ -212,3 +212,26 @@ async def test_timeout_of_an_action_is_explained(
         await hass.services.async_call(
             domain, service, {"entity_id": entity_id, **data}, blocking=True
         )
+
+
+async def test_entity_ids_of_buttons(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """They follow the name of the printer, unless the user changed them."""
+    add_spool(hass, 5, "Galaxy Black")
+    await _setup(hass, printer_entry, _patch_moonraker(tool_count=1))
+    entity_registry = er.async_get(hass)
+    entity_registry.async_update_entity(
+        "button.spoolman_active_snapmaker_u1_spool_clear", new_entity_id="button.mine"
+    )
+    assert hass.states.get("button.spoolman_spool_5_set_active_snapmaker_u1")
+
+    for title in ("Snapmaker U1", "Voron"):
+        hass.config_entries.async_update_entry(printer_entry, title=title)
+        patches = _patch_moonraker(tool_count=1)
+        with patches[0], patches[1], patches[2], patches[3]:
+            await hass.config_entries.async_reload(printer_entry.entry_id)
+            await hass.async_block_till_done()
+        assert hass.states.get("button.mine")
+    assert hass.states.get("button.spoolman_spool_5_set_active_voron")
+    assert not hass.states.get("button.spoolman_spool_5_set_active_snapmaker_u1")

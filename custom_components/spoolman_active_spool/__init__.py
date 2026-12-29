@@ -59,9 +59,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) 
     # replacement for the deprecated via_device identifier pair, which no
     # longer unambiguously names a device now that identifiers are only
     # unique per config entry.
-    printer_device = dr.async_get(hass).async_get_or_create(
+    device_reg = dr.async_get(hass)
+    identifier = printer_device_identifier(entry.entry_id)
+    coordinator.previous_name = next(
+        (
+            device.name
+            for device in dr.async_entries_for_config_entry(device_reg, entry.entry_id)
+            if identifier in device.identifiers
+        ),
+        None,
+    )
+    printer_device = device_reg.async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={printer_device_identifier(entry.entry_id)},
+        identifiers={identifier},
         name=entry.title,
         manufacturer="Spoolman Active Spool (Moonraker)",
         model="Tiskárna",

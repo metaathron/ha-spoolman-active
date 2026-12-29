@@ -61,18 +61,31 @@ def _resolve_entity_id(
     hass: HomeAssistant,
     ent_reg: er.EntityRegistry,
     unique_id: str,
-    desired_object_id: str,
+    coordinator: ActiveSpoolCoordinator,
+    object_id_template: str,
 ) -> str:
-    """entity_id for a button, renamed in the registry if the printer name
-    (and therefore the desired entity_id) changed since it was first created.
-    """
-    desired_entity_id = f"{Platform.BUTTON}.{desired_object_id}"
-    existing_entity_id = ent_reg.async_get_entity_id(Platform.BUTTON, DOMAIN, unique_id)
+    """entity_id for a button, renamed in the registry if the printer was renamed.
 
+    ``object_id_template`` contains {printer} in place of the printer's slug. Only
+    an entity_id made from the previous name is renamed, never one that the
+    user chose.
+    """
+    desired_object_id = object_id_template.format(
+        printer=printer_object_id(coordinator.entry.title)
+    )
+    existing_entity_id = ent_reg.async_get_entity_id(Platform.BUTTON, DOMAIN, unique_id)
     if existing_entity_id is None:
         return generate_entity_id("button.{}", desired_object_id, hass=hass)
 
-    if existing_entity_id == desired_entity_id:
+    desired_entity_id = f"{Platform.BUTTON}.{desired_object_id}"
+    previous_name = coordinator.previous_name
+    if (
+        previous_name is None
+        or existing_entity_id == desired_entity_id
+        or existing_entity_id
+        != f"{Platform.BUTTON}."
+        + object_id_template.format(printer=printer_object_id(previous_name))
+    ):
         return existing_entity_id
 
     try:
@@ -81,8 +94,7 @@ def _resolve_entity_id(
         )
     except ValueError:
         _LOGGER.warning(
-            "Nepodařilo se přejmenovat %s na %s (cílové entity_id už existuje) "
-            "- entity_id zůstává beze změny",
+            "Could not rename %s to %s, because the new entity_id already exists",
             existing_entity_id,
             desired_entity_id,
         )
@@ -194,12 +206,11 @@ class SetActiveSpoolButton(ButtonEntity):
         self._verify_ssl = coordinator.verify_ssl
         self._api_key = coordinator.api_key
 
-        printer_slug = printer_object_id(entry.title)
         if lane is None:
             self._attr_unique_id = f"{entry.entry_id}_spool_{spool_id}_set_active"
             self._attr_translation_key = "set_active"
             self._attr_translation_placeholders = {"printer": entry.title}
-            object_id = f"spoolman_spool_{spool_id}_set_active_{printer_slug}"
+            object_id = f"spoolman_spool_{spool_id}_set_active_{{printer}}"
         else:
             self._attr_unique_id = (
                 f"{entry.entry_id}_spool_{spool_id}_set_active_{lane}"
@@ -207,7 +218,7 @@ class SetActiveSpoolButton(ButtonEntity):
             self._attr_translation_key = "set_active_lane"
             self._attr_translation_placeholders = {"printer": entry.title, "lane": lane}
             object_id = (
-                f"spoolman_spool_{spool_id}_set_active_{printer_slug}_{lane.lower()}"
+                f"spoolman_spool_{spool_id}_set_active_{{printer}}_{lane.lower()}"
             )
 
         # Show up on the Spoolman integration's own spool device without
@@ -216,7 +227,7 @@ class SetActiveSpoolButton(ButtonEntity):
         # another integration's device is done by setting device_entry.
         self.device_entry = device
         self.entity_id = _resolve_entity_id(
-            hass, ent_reg, self._attr_unique_id, object_id
+            hass, ent_reg, self._attr_unique_id, coordinator, object_id
         )
 
     async def async_press(self) -> None:
@@ -273,16 +284,15 @@ class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEn
         self._api_key = coordinator.api_key
         self._lane = lane
 
-        printer_slug = printer_object_id(entry.title)
         if lane is None:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_clear"
             self._attr_translation_key = "clear_active"
-            object_id = f"spoolman_active_{printer_slug}_spool_clear"
+            object_id = "spoolman_active_{printer}_spool_clear"
         else:
             self._attr_unique_id = f"{entry.entry_id}_active_spool_clear_{lane}"
             self._attr_translation_key = "clear_active_lane"
             self._attr_translation_placeholders = {"lane": lane}
-            object_id = f"spoolman_active_{printer_slug}_{lane.lower()}_spool_clear"
+            object_id = f"spoolman_active_{{printer}}_{lane.lower()}_spool_clear"
 
         self._attr_device_info = DeviceInfo(
             identifiers={printer_device_identifier(entry.entry_id)},
@@ -291,7 +301,7 @@ class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEn
             model="Tiskárna",
         )
         self.entity_id = _resolve_entity_id(
-            hass, ent_reg, self._attr_unique_id, object_id
+            hass, ent_reg, self._attr_unique_id, coordinator, object_id
         )
 
     async def async_press(self) -> None:

@@ -57,6 +57,8 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
         # __init__.async_setup_entry right after creating that device, before
         # any platform is forwarded (so platforms can rely on it).
         self.printer_device_id: str | None = None
+        # The name the printer had before this setup, set there too.
+        self.previous_name: str | None = None
         # Detected once (first successful poll) and then cached - AFC lanes
         # don't come and go at runtime, and re-listing every printer object
         # on every poll would be wasted work for the overwhelming majority
