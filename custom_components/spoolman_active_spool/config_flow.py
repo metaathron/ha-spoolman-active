@@ -245,10 +245,13 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
             user_input = self._coerce_printer(user_input)
             errors = await self._async_try_connect_printer(user_input)
             if not errors:
-                await self.async_set_unique_id(user_input[CONF_MOONRAKER_URL].lower())
-                self._abort_if_unique_id_mismatch()
+                unique_id = user_input[CONF_MOONRAKER_URL].lower()
+                if unique_id != reconfigure_entry.unique_id:
+                    await self.async_set_unique_id(unique_id)
+                    self._abort_if_unique_id_configured()
                 return self.async_update_reload_and_abort(
                     reconfigure_entry,
+                    unique_id=unique_id,
                     title=user_input[CONF_NAME],
                     data={
                         CONF_ENTRY_TYPE: ENTRY_TYPE_PRINTER,

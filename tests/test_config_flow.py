@@ -131,3 +131,29 @@ async def test_reauth_updates_api_key(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert printer_entry.data[CONF_API_KEY] == "new-key"
+
+
+async def test_reconfigure_changes_the_address(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """A printer can move to another address, but not to one already used."""
+    printer_entry.add_to_hass(hass)
+    other = MockConfigEntry(domain=DOMAIN, unique_id="http://other.local:7125", data={})
+    other.add_to_hass(hass)
+
+    async def reconfigure(url: str) -> str:
+        result = await printer_entry.start_reconfigure_flow(hass)
+        assert result["step_id"] == "reconfigure_printer"
+        with patch(VALIDATE, new=AsyncMock()), patch(SETUP, return_value=True):
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {**USER_INPUT, CONF_MOONRAKER_URL: url}
+            )
+            await hass.async_block_till_done()
+        assert result["type"] is FlowResultType.ABORT
+        return result["reason"]
+
+    assert await reconfigure("http://New.local:7125") == "reconfigure_successful"
+    assert printer_entry.data[CONF_MOONRAKER_URL] == "http://New.local:7125"
+    assert printer_entry.unique_id == "http://new.local:7125"
+    assert await reconfigure("http://other.local:7125") == "already_configured"
+    assert printer_entry.data[CONF_MOONRAKER_URL] == "http://New.local:7125"
