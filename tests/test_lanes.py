@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import patch
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
-from .conftest import FakeSession, client_response_error
+from .conftest import FakeResponse, FakeSession, client_response_error
 from .test_moonraker import SESSION_PATH
 
 LANE_SENSOR = "sensor.spoolman_active_snapmaker_u1_e0_spool"
@@ -48,3 +49,21 @@ async def test_rejected_api_key_at_startup(
     assert printer_entry.state is ConfigEntryState.SETUP_ERROR
     (flow,) = hass.config_entries.flow.async_progress()
     assert flow["context"]["source"] == "reauth"
+
+
+async def test_failed_lane_detection_is_retried(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """A short outage does not turn the printer into one without lanes."""
+    printer_entry.add_to_hass(hass)
+    with (
+        patch(SESSION_PATH, return_value=FakeSession(ROUTES)),
+        patch.object(
+            FakeResponse,
+            "raise_for_status",
+            side_effect=[None, aiohttp.ClientError("blip"), None, None, None],
+        ),
+    ):
+        await hass.config_entries.async_setup(printer_entry.entry_id)
+        await hass.async_block_till_done()
+    assert printer_entry.state is ConfigEntryState.SETUP_RETRY

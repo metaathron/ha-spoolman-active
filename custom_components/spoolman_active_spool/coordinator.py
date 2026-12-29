@@ -107,9 +107,12 @@ class ActiveSpoolCoordinator(DataUpdateCoordinator[dict]):
             raise UpdateFailed(str(err)) from err
 
         if not self._lanes_detected:
-            self.lanes = await async_list_afc_lanes(
+            lanes = await async_list_afc_lanes(
                 self.hass, self.moonraker_url, self.verify_ssl, self.api_key
             )
+            if lanes is None:
+                raise UpdateFailed("Could not detect AFC lanes (Moonraker unreachable)")
+            self.lanes = lanes
             self._lanes_detected = True
             if self.lanes:
                 _LOGGER.info(

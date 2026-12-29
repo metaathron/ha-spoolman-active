@@ -86,15 +86,15 @@ async def async_list_afc_lanes(
     moonraker_url: str,
     verify_ssl: bool,
     api_key: str | None = None,
-) -> list[str]:
+) -> list[str] | None:
     """Auto-detect AFC lanes (e.g. a 4-extruder Snapmaker U1's E0-E3, via the
     AFC-Lite stub or the full AFC-Klipper-Add-On) by listing Klipper's
     printer objects and keeping the ones named "AFC_lane <name>". A printer
     with no such objects (a single extruder, no AFC/AFC-Lite - the common
     case) simply gets an empty list back; every caller treats that exactly
     like "no lanes", so nothing changes for those printers. Never raises -
-    a failed/timed-out check just means "no lanes detected yet", retried on
-    the next poll.
+    a failed/timed-out check returns None, so that the caller can retry
+    instead of taking the printer for one without lanes.
     """
     session = async_get_clientsession(hass)
     url = f"{moonraker_url.rstrip('/')}/printer/objects/list"
@@ -109,12 +109,11 @@ async def async_list_afc_lanes(
             payload = _unwrap(await response.json())
     except (aiohttp.ClientError, TimeoutError, OSError) as err:
         _LOGGER.debug(
-            "Spoolman Active Spool: /printer/objects/list request to %s failed (%s) - "
-            'treating as "no AFC lanes detected" for now',
+            "Spoolman Active Spool: /printer/objects/list request to %s failed (%s)",
             moonraker_url,
             err,
         )
-        return []
+        return None
 
     objects = payload.get("objects", []) if isinstance(payload, dict) else []
     lanes = sorted(
