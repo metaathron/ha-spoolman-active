@@ -6,6 +6,9 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import aiohttp
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -124,3 +127,35 @@ def printer_entry() -> MockConfigEntry:
             CONF_API_KEY: "secret-key",
         },
     )
+
+
+def add_spool(hass: HomeAssistant, spool_id: int, name: str | None) -> dr.DeviceEntry:
+    """Register a spool as the Spoolman integration does; None means no state yet."""
+    entry = next(iter(hass.config_entries.async_entries("spoolman")), None)
+    if entry is None:
+        entry = MockConfigEntry(domain="spoolman")
+        entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("spoolman", "http://spoolman.local", f"spool_{spool_id}")},
+        name=f"Spool {spool_id}",
+    )
+    sensor = er.async_get(hass).async_get_or_create(
+        "sensor",
+        "spoolman",
+        f"spool_{spool_id}",
+        object_id_base=f"spoolman_spool_{spool_id}",
+        config_entry=entry,
+        device_id=device.id,
+    )
+    if name is not None:
+        hass.states.async_set(
+            sensor.entity_id,
+            "500",
+            {
+                "filament_material": "PLA",
+                "filament_vendor_name": "Prusament",
+                "filament_name": name,
+            },
+        )
+    return device

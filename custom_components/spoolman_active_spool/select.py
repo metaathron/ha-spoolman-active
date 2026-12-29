@@ -158,6 +158,9 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
 
     @callback
     def _handle_coordinator_update(self) -> None:
+        # The options too: the device of a new spool is registered before its
+        # name is known, and Spoolman may also start later than this integration.
+        self._refresh_options()
         self._refresh_current_option()
         self.async_write_ha_state()
 

@@ -1,0 +1,37 @@
+"""Tests of the dropdown with the spools."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
+
+from .conftest import add_spool
+from .test_init import COORD, _patch_moonraker, _setup
+
+SELECT = "select.spoolman_active_snapmaker_u1_spool"
+
+
+async def _poll(hass: HomeAssistant, entry: MockConfigEntry, spool_id: int | None):
+    with patch(
+        f"{COORD}.async_get_spoolman_status",
+        new=AsyncMock(return_value={"spool_id": spool_id}),
+    ):
+        await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    return hass.states.get(SELECT)
+
+
+async def test_name_of_a_new_spool(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """The device appears before the sensor with the name of the filament."""
+    await _setup(hass, printer_entry, _patch_moonraker(tool_count=1))
+    add_spool(hass, 5, None)
+    await hass.async_block_till_done()
+    add_spool(hass, 5, "Galaxy Black")
+
+    state = await _poll(hass, printer_entry, 5)
+    assert state.state == "PLA - Prusament - Galaxy Black #5"
+    assert state.attributes["options"][1:] == [state.state]
