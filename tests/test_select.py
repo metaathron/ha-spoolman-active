@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -35,3 +36,13 @@ async def test_name_of_a_new_spool(
     state = await _poll(hass, printer_entry, 5)
     assert state.state == "PLA - Prusament - Galaxy Black #5"
     assert state.attributes["options"][1:] == [state.state]
+
+
+async def test_active_spool_without_a_device(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """A spool deleted from Spoolman is still active in Moonraker."""
+    await _setup(hass, printer_entry, _patch_moonraker(tool_count=1))
+    assert (await _poll(hass, printer_entry, 99)).state == STATE_UNKNOWN
+    state = await _poll(hass, printer_entry, None)
+    assert state.state == state.attributes["options"][0]

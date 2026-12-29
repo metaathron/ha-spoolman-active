@@ -151,7 +151,8 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
     def _refresh_current_option(self) -> None:
         spool_id = self._current_spool_id()
         self._attr_current_option = (
-            self._label_by_spool_id.get(spool_id, NO_SELECTION)
+            # None (unknown) for a spool that Home Assistant does not know.
+            self._label_by_spool_id.get(spool_id)
             if spool_id is not None
             else NO_SELECTION
         )
