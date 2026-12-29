@@ -171,6 +171,10 @@ async def async_setup_entry(
             if not reg_entry.unique_id.startswith(prefix):
                 continue
             suffix = reg_entry.unique_id[len(prefix) :]
+            if suffix.startswith("lane_"):
+                # Not a mirror, but the LaneSpoolSensor created below. A mirror
+                # with the same unique ID would take its place.
+                continue
             if suffix and suffix not in known_suffixes[tool]:
                 known_suffixes[tool].add(suffix)
                 async_add_entities(
