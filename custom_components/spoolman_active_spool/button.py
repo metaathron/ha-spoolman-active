@@ -42,6 +42,7 @@ from .spoolman_registry import (
     printer_object_id,
     spool_id_from_device,
 )
+from .texts import text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -298,7 +299,7 @@ class ClearActiveSpoolButton(CoordinatorEntity[ActiveSpoolCoordinator], ButtonEn
             identifiers={printer_device_identifier(entry.entry_id)},
             name=entry.title,
             manufacturer="Spoolman Active Spool (Moonraker)",
-            model="Tiskárna",
+            model=text(hass, "printer_model"),
         )
         self.entity_id = _resolve_entity_id(
             hass, ent_reg, self._attr_unique_id, coordinator, object_id

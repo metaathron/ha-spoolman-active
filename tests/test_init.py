@@ -18,7 +18,6 @@ from custom_components.spoolman_active_spool.const import DOMAIN
 from custom_components.spoolman_active_spool.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.spoolman_active_spool.select import NO_SELECTION
 
 from .conftest import add_spool, client_response_error
 
@@ -191,7 +190,7 @@ PLATFORM = "custom_components.spoolman_active_spool"
             "select",
             "select_option",
             "select.spoolman_active_snapmaker_u1_spool",
-            {"option": NO_SELECTION},
+            {"option": "None"},
         ),
     ],
 )

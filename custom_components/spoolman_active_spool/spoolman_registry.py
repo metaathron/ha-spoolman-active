@@ -18,6 +18,7 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.util import slugify
 
 from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_PRINTER, SPOOLMAN_DOMAIN
+from .texts import text
 
 
 def printer_object_id(printer_name: str) -> str:
@@ -247,7 +248,7 @@ def spool_label(hass: HomeAssistant, device: DeviceEntry, spool_id: int) -> str:
     meta = spool_meta_attrs(hass, device.id)
     material = meta.get("filament_material") or "?"
     vendor = meta.get("filament_vendor_name") or "?"
-    name = meta.get("filament_name") or f"Cívka {spool_id}"
+    name = meta.get("filament_name") or text(hass, "spool", id=spool_id)
     return f"{material} - {vendor} - {name}"
 
 

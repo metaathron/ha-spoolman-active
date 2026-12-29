@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import add_spool
@@ -46,3 +48,24 @@ async def test_active_spool_without_a_device(
     assert (await _poll(hass, printer_entry, 99)).state == STATE_UNKNOWN
     state = await _poll(hass, printer_entry, None)
     assert state.state == state.attributes["options"][0]
+
+
+@pytest.mark.parametrize(
+    ("language", "none", "model"),
+    [("en", "None", "Printer"), ("cs", "Žádná", "Tiskárna")],
+)
+async def test_language(
+    hass: HomeAssistant,
+    printer_entry: MockConfigEntry,
+    language: str,
+    none: str,
+    model: str,
+) -> None:
+    """Texts without translation keys follow the language of Home Assistant."""
+    hass.config.language = language
+    await _setup(hass, printer_entry, _patch_moonraker(tool_count=1))
+    assert hass.states.get(SELECT).state == none
+    (device,) = dr.async_entries_for_config_entry(
+        dr.async_get(hass), printer_entry.entry_id
+    )
+    assert device.model == model

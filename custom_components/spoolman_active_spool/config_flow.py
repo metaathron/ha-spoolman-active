@@ -48,6 +48,7 @@ from .const import (
     MIN_POLL_INTERVAL,
     REQUEST_TIMEOUT,
 )
+from .texts import text
 from .webhook_hub import resolve_base_url_value
 
 _LOGGER = logging.getLogger(__name__)
@@ -329,7 +330,7 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = error
             else:
                 return self.async_create_entry(
-                    title="QR odkazy (webhook)",
+                    title=text(self.hass, "hub_title"),
                     data={
                         CONF_ENTRY_TYPE: ENTRY_TYPE_HUB,
                         CONF_WEBHOOK_ID: webhook_id,

@@ -30,6 +30,7 @@ from .spoolman_registry import (
     printer_device_identifier,
     spool_id_from_device,
 )
+from .texts import text
 from .webhook_hub import spool_qr_url, webhook_full_url
 
 _LOGGER = logging.getLogger(__name__)
@@ -160,7 +161,7 @@ class RemoveActiveSpoolQrImage(ImageEntity):
             identifiers={printer_device_identifier(entry.entry_id)},
             name=entry.title,
             manufacturer="Spoolman Active Spool (Moonraker)",
-            model="QR odkazy",
+            model=text(hass, "hub_model"),
         )
         self._attr_content_type = CONTENT_TYPE
         self._attr_image_last_updated = dt_util.utcnow()

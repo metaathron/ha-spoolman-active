@@ -94,6 +94,7 @@ from .spoolman_registry import (
     spool_meta_attrs,
     spool_source_entities,
 )
+from .texts import language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -378,12 +379,6 @@ async def async_load_strings(hass: HomeAssistant) -> None:
             _load_strings(lang)
 
     await hass.async_add_executor_job(_load)
-
-
-def _lang(hass: HomeAssistant) -> str:
-    """ "cs" if the HA instance is set to Czech, otherwise "en"."""
-    configured = str(getattr(hass.config, "language", "") or "").lower()
-    return "cs" if configured.startswith("cs") else "en"
 
 
 def _t(lang: str, key: str, **kwargs) -> str:
@@ -733,7 +728,7 @@ async def _handle_get(
     """path_spool_id overrides the "spool_id" query param - used by
     _WebhookSpoolShowView, whose spool id comes from the URL path instead
     (to match Spoolman's own /spool/show/<id> shape)."""
-    lang = _lang(hass)
+    lang = language(hass)
     raw_spool_id = (
         path_spool_id if path_spool_id is not None else request.query.get("spool_id")
     )
@@ -874,7 +869,7 @@ async def _apply_or_ask_lane(
 
 
 async def _handle_post(hass: HomeAssistant, request: web.Request) -> web.Response:
-    lang = _lang(hass)
+    lang = language(hass)
     form = await request.post()
     raw_spool_id = form.get("spool_id")
 
@@ -993,7 +988,7 @@ async def async_register_webhook(hass: HomeAssistant, entry: ConfigEntry) -> Non
                 return await _handle_post(hass, request)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Spoolman Active Spool: webhook handler failed")
-            lang = _lang(hass)
+            lang = language(hass)
             return _page(
                 _t(lang, "title_error"),
                 f"<p class='err'>{html.escape(_t(lang, 'err_unexpected'))}</p>",
@@ -1103,7 +1098,7 @@ class _WebhookSpoolShowView(HomeAssistantView):
             return await _handle_post(hass, request)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Spoolman Active Spool: /spool/show view failed")
-            lang = _lang(hass)
+            lang = language(hass)
             return _page(
                 _t(lang, "title_error"),
                 f"<p class='err'>{html.escape(_t(lang, 'err_unexpected'))}</p>",

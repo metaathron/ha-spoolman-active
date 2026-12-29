@@ -32,13 +32,12 @@ from .spoolman_registry import (
     printer_object_id,
     spool_meta_attrs,
 )
+from .texts import text
 
 _LOGGER = logging.getLogger(__name__)
 
 # Selecting an option talks to Moonraker - one at a time per platform.
 PARALLEL_UPDATES = 1
-
-NO_SELECTION = "Žádná"
 
 
 async def async_setup_entry(
@@ -75,6 +74,7 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
         self._verify_ssl = coordinator.verify_ssl
         self._api_key = coordinator.api_key
         self._lane = lane
+        self._no_selection = text(hass, "no_spool")
 
         # label -> spool_id, rebuilt whenever spool devices appear/disappear
         self._label_by_spool_id: dict[int, str] = {}
@@ -97,7 +97,7 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
             identifiers={printer_device_identifier(entry.entry_id)},
             name=entry.title,
             manufacturer="Spoolman Active Spool (Moonraker)",
-            model="Tiskárna",
+            model=text(hass, "printer_model"),
         )
 
         self._refresh_options()
@@ -121,13 +121,13 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
         self.async_write_ha_state()
 
     def _refresh_options(self) -> None:
-        """Rebuild the "materiál - výrobce - název #id" option list from HA state."""
+        """Rebuild the "material - vendor - name #id" option list from HA state."""
         rows: list[tuple[str, str, str, int]] = []
         for spool_id, device in iter_spool_devices(self._dev_reg):
             meta = spool_meta_attrs(self._hass, device.id)
             material = meta.get("filament_material") or "?"
             vendor = meta.get("filament_vendor_name") or "?"
-            name = meta.get("filament_name") or f"Cívka {spool_id}"
+            name = meta.get("filament_name") or text(self._hass, "spool", id=spool_id)
             rows.append((material, vendor, name, spool_id))
 
         rows.sort(key=lambda row: (row[0].lower(), row[1].lower(), row[2].lower()))
@@ -139,7 +139,7 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
             self._label_by_spool_id[spool_id] = label
             self._spool_id_by_label[label] = spool_id
 
-        self._attr_options = [NO_SELECTION, *self._label_by_spool_id.values()]
+        self._attr_options = [self._no_selection, *self._label_by_spool_id.values()]
 
     def _current_spool_id(self) -> int | None:
         if not self.coordinator.data:
@@ -154,7 +154,7 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
             # None (unknown) for a spool that Home Assistant does not know.
             self._label_by_spool_id.get(spool_id)
             if spool_id is not None
-            else NO_SELECTION
+            else self._no_selection
         )
 
     @callback
@@ -167,9 +167,11 @@ class ActiveSpoolSelect(CoordinatorEntity[ActiveSpoolCoordinator], SelectEntity)
 
     async def async_select_option(self, option: str) -> None:
         spool_id = (
-            None if option == NO_SELECTION else self._spool_id_by_label.get(option)
+            None
+            if option == self._no_selection
+            else self._spool_id_by_label.get(option)
         )
-        if option != NO_SELECTION and spool_id is None:
+        if option != self._no_selection and spool_id is None:
             _LOGGER.warning(
                 "Spoolman Active Spool (%s): unknown option %s selected",
                 self._entry.title,

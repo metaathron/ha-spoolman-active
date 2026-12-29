@@ -21,6 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from .const import CONF_ENTRY_TYPE, ENTRY_TYPE_HUB, ENTRY_TYPE_PRINTER
 from .coordinator import ActiveSpoolConfigEntry, ActiveSpoolCoordinator
 from .spoolman_registry import printer_device_identifier, remove_legacy_spool_devices
+from .texts import text
 from .webhook_hub import (
     async_load_strings,
     async_register_spool_show_view,
@@ -74,7 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ActiveSpoolConfigEntry) 
         identifiers={identifier},
         name=entry.title,
         manufacturer="Spoolman Active Spool (Moonraker)",
-        model="Tiskárna",
+        model=text(hass, "printer_model"),
     )
     coordinator.printer_device_id = printer_device.id
 

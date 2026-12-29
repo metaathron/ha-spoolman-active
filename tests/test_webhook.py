@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.network import NoURLAvailableError
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -93,3 +95,10 @@ async def test_disabled_hub_is_not_served(
     assert (await client.get(f"{WEBHOOK}/spool/show/5")).status == 200
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert (await client.get(f"{WEBHOOK}/spool/show/5")).status == 404
+
+
+async def test_address_is_unknown(hass: HomeAssistant) -> None:
+    """The sensor has no value instead of a sentence in one language."""
+    with patch.object(webhook_hub, "get_url", side_effect=NoURLAvailableError):
+        await setup_hub(hass)
+    assert hass.states.get("sensor.spoolman_qr_webhook_url").state == STATE_UNKNOWN

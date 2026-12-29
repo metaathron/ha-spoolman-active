@@ -50,6 +50,7 @@ from .spoolman_registry import (
     spool_entity_picture,
     spool_source_entities,
 )
+from .texts import text
 from .webhook_hub import webhook_full_url
 
 _LOGGER = logging.getLogger(__name__)
@@ -243,7 +244,7 @@ class MirrorSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
                 identifiers={printer_device_identifier(entry.entry_id)},
                 name=entry.title,
                 manufacturer="Spoolman Active Spool (Moonraker)",
-                model="Tiskárna",
+                model=text(hass, "printer_model"),
             )
         else:
             self._attr_unique_id = f"{entry.entry_id}_tool_{tool}_active_spool_{suffix}"
@@ -428,7 +429,7 @@ class LaneSpoolSensor(CoordinatorEntity[ActiveSpoolCoordinator], SensorEntity):
             identifiers={printer_device_identifier(entry.entry_id)},
             name=entry.title,
             manufacturer="Spoolman Active Spool (Moonraker)",
-            model="Tiskárna",
+            model=text(hass, "printer_model"),
         )
 
     async def async_added_to_hass(self) -> None:
@@ -480,12 +481,10 @@ class WebhookUrlSensor(SensorEntity):
             identifiers={printer_device_identifier(entry.entry_id)},
             name=entry.title,
             manufacturer="Spoolman Active Spool (Moonraker)",
-            model="QR odkazy",
+            model=text(hass, "hub_model"),
         )
 
     @property
-    def native_value(self) -> str:
-        url = webhook_full_url(self._hass, self._entry)
-        if url is None:
-            return "Nedostupné - nastav Home Assistant URL nebo vyplň base_url"
-        return url
+    def native_value(self) -> str | None:
+        # None (unknown) until Home Assistant has an address, see the log.
+        return webhook_full_url(self._hass, self._entry)
