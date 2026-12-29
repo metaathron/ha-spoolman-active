@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -50,7 +52,12 @@ async def test_qr_image_exposes_url_attribute(hass: HomeAssistant) -> None:
     )
     url = "http://ha.local:8123/api/webhook/abcdefgh?spool_id=5"
 
-    image = SpoolQrImage(hass, entry, device, 5, url)
+    with patch(
+        "custom_components.spoolman_active_spool.image._generate_qr_svg",
+        side_effect=AssertionError("drawn too early"),
+    ):
+        image = SpoolQrImage(hass, entry, device, 5, url)
+    image.hass = hass
 
     assert image.extra_state_attributes == {"url": url}
     assert b"<svg" in await image.async_image()

@@ -5,16 +5,17 @@ Spoolman spool device, creates a QR-code image entity encoding the URL
 that sets that spool active via the hub's webhook. Also creates one
 spool-independent QR code that opens the "remove active spool" picker
 (same URL, without a spool_id). The QR content never changes for a given
-spool + webhook_id + base_url, so it is rendered once at entity creation
-and cached - no polling.
+spool + webhook_id + base_url, so it is rendered when somebody first looks
+at it and then cached - no polling.
 """
 
 from __future__ import annotations
 
+from functools import lru_cache
 import io
 import logging
 
-from homeassistant.components.image import Image, ImageEntity
+from homeassistant.components.image import ImageEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
@@ -39,6 +40,7 @@ CONTENT_TYPE = "image/svg+xml"
 PARALLEL_UPDATES = 0
 
 
+@lru_cache(maxsize=256)
 def _generate_qr_svg(url: str) -> bytes:
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathFillImage)
     buf = io.BytesIO()
@@ -136,9 +138,11 @@ class SpoolQrImage(ImageEntity):
         # The full URL the QR code encodes, for copy/paste, NFC tags or
         # automations.
         self._attr_extra_state_attributes = {"url": url}
-        self._cached_image = Image(
-            content_type=CONTENT_TYPE, content=_generate_qr_svg(url)
-        )
+        self._url = url
+
+    def image(self) -> bytes:
+        """Draw the QR code. Home Assistant calls this outside the event loop."""
+        return _generate_qr_svg(self._url)
 
 
 class RemoveActiveSpoolQrImage(ImageEntity):
@@ -163,6 +167,8 @@ class RemoveActiveSpoolQrImage(ImageEntity):
         # The full URL the QR code encodes, for copy/paste, NFC tags or
         # automations.
         self._attr_extra_state_attributes = {"url": url}
-        self._cached_image = Image(
-            content_type=CONTENT_TYPE, content=_generate_qr_svg(url)
-        )
+        self._url = url
+
+    def image(self) -> bytes:
+        """Draw the QR code. Home Assistant calls this outside the event loop."""
+        return _generate_qr_svg(self._url)
