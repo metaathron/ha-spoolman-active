@@ -82,3 +82,14 @@ async def test_translations_are_loaded_at_setup(
     with patch("pathlib.Path.read_text", side_effect=OSError("blocking")):
         response = await client.get(f"{WEBHOOK}?spool_id=5")
         assert "No printer is configured." in await response.text()
+
+
+async def test_disabled_hub_is_not_served(
+    hass: HomeAssistant, hass_client_no_auth
+) -> None:
+    """Disabling the hub turns both addresses off."""
+    entry = await setup_hub(hass)
+    client = await hass_client_no_auth()
+    assert (await client.get(f"{WEBHOOK}/spool/show/5")).status == 200
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert (await client.get(f"{WEBHOOK}/spool/show/5")).status == 404

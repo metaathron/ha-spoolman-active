@@ -1023,6 +1023,8 @@ def _find_hub_entry_by_webhook_id(
         if (
             entry.data.get(CONF_ENTRY_TYPE) == ENTRY_TYPE_HUB
             and entry.data.get(CONF_WEBHOOK_ID) == webhook_id
+            # The view itself stays registered when the hub is disabled.
+            and entry.state is ConfigEntryState.LOADED
         ):
             return entry
     return None
