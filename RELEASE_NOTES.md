@@ -1,3 +1,26 @@
+## v1.8.0
+
+### Breaking change
+
+- Unless Home Assistant is set to Czech, the empty option of the spool dropdown is now called `None` instead of `Žádná`. Change it in automations that select it.
+
+### Fixed
+
+- Printers with AFC lanes: the sensors of the lanes no longer stop working after a restart, and lanes are no longer missing after a short outage during startup.
+- A rejected API key is reported right at startup instead of endless retries.
+- A printer that does not answer in time is reported properly, in Home Assistant and on the QR page.
+- The spool dropdown shows the names of new spools instead of question marks, and an active spool that Spoolman does not know is no longer shown as none.
+- The address of a printer can be changed in **Reconfigure**.
+- Forms keep the entered values after an error.
+- Entity IDs of buttons that you changed are no longer changed back after a restart.
+- The `/spool/show/<id>` address stops working when the QR hub is disabled.
+- Texts that were always in Czech follow the language of Home Assistant.
+
+### Changed
+
+- Home Assistant starts faster with many spools: QR codes are drawn when they are first shown, and files are no longer read in the event loop.
+- The README explains who can see and use the webhook URL.
+
 ## v1.7.1
 
 ### Fixed
