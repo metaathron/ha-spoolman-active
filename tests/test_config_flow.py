@@ -13,11 +13,14 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.spoolman_active_spool.const import (
     CONF_API_KEY,
+    CONF_BASE_URL,
     CONF_ENTRY_TYPE,
+    CONF_LOCAL_ONLY,
     CONF_MOONRAKER_URL,
     CONF_NAME,
     CONF_POLL_INTERVAL,
     CONF_VERIFY_SSL,
+    CONF_WEBHOOK_ID,
     DOMAIN,
     ENTRY_TYPE_PRINTER,
 )
@@ -157,3 +160,31 @@ async def test_reconfigure_changes_the_address(
     assert printer_entry.unique_id == "http://new.local:7125"
     assert await reconfigure("http://other.local:7125") == "already_configured"
     assert printer_entry.data[CONF_MOONRAKER_URL] == "http://New.local:7125"
+
+
+async def test_forms_keep_the_input_after_an_error(
+    hass: HomeAssistant, printer_entry: MockConfigEntry
+) -> None:
+    """Nobody has to type everything again because of one mistake."""
+    flow = hass.config_entries.flow
+    flow_id = await _start_printer_flow(hass)
+    with patch(VALIDATE, new=AsyncMock(side_effect=TimeoutError)):
+        result = await flow.async_configure(flow_id, USER_INPUT)
+        assert result["data_schema"]({})[CONF_NAME] == "Voron"
+        assert result["data_schema"]({})[CONF_MOONRAKER_URL] == PRINTER_URL
+
+        printer_entry.add_to_hass(hass)
+        result = await printer_entry.start_reconfigure_flow(hass)
+        result = await flow.async_configure(result["flow_id"], USER_INPUT)
+        assert result["data_schema"]({})[CONF_NAME] == "Voron"
+
+    result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    await flow.async_configure(result["flow_id"], {"next_step_id": "webhook"})
+    values = {
+        CONF_WEBHOOK_ID: "short",
+        CONF_LOCAL_ONLY: False,
+        CONF_BASE_URL: "https://ha.example.com",
+    }
+    result = await flow.async_configure(result["flow_id"], values)
+    assert result["errors"] == {"base": "invalid_webhook_id"}
+    assert result["data_schema"]({}) == values

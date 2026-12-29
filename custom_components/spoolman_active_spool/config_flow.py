@@ -232,7 +232,9 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         return self.async_show_form(
-            step_id="printer", data_schema=_connection_schema(), errors=errors
+            step_id="printer",
+            data_schema=_connection_schema(user_input),
+            errors=errors,
         )
 
     async def async_step_reconfigure_printer(
@@ -265,7 +267,8 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure_printer",
             data_schema=_connection_schema(
-                {
+                user_input
+                or {
                     CONF_NAME: reconfigure_entry.title,
                     CONF_MOONRAKER_URL: reconfigure_entry.data[CONF_MOONRAKER_URL],
                     CONF_VERIFY_SSL: reconfigure_entry.data.get(
@@ -336,7 +339,9 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         return self.async_show_form(
-            step_id="webhook", data_schema=_webhook_schema(self.hass), errors=errors
+            step_id="webhook",
+            data_schema=_webhook_schema(self.hass, user_input),
+            errors=errors,
         )
 
     async def async_step_reconfigure_webhook(
@@ -369,7 +374,8 @@ class SpoolmanActiveSpoolConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure_webhook",
             data_schema=_webhook_schema(
                 self.hass,
-                {
+                user_input
+                or {
                     CONF_WEBHOOK_ID: reconfigure_entry.data[CONF_WEBHOOK_ID],
                     CONF_LOCAL_ONLY: reconfigure_entry.data.get(
                         CONF_LOCAL_ONLY, DEFAULT_LOCAL_ONLY
