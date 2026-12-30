@@ -3,6 +3,7 @@
 ### Fixed
 
 - Clearing the spool of an AFC lane works with the current AFC-Klipper-Add-On. It reported success, but the lane kept its spool.
+- The webhook ID is no longer written to the log when a request from outside the local network is rejected.
 
 ## v1.8.0
 

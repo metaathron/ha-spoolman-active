@@ -1086,9 +1086,9 @@ class _WebhookSpoolShowView(HomeAssistantView):
         if entry.data.get(
             CONF_LOCAL_ONLY, DEFAULT_LOCAL_ONLY
         ) and not _is_local_request(hass, request):
+            # Without the webhook ID, which is what protects the page.
             _LOGGER.warning(
-                "Spoolman Active Spool: rejected non-local /spool/show request for webhook %s",
-                webhook_id,
+                "Spoolman Active Spool: rejected non-local /spool/show request"
             )
             return web.Response(status=200)
 

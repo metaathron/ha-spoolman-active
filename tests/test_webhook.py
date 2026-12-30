@@ -56,6 +56,7 @@ async def test_local_only(
     local_only: bool,
     cloud: bool,
     served: bool,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Both addresses refuse Home Assistant Cloud when limited to the network."""
     await setup_hub(hass, local_only=local_only)
@@ -72,6 +73,13 @@ async def test_local_only(
         response = await client.get(path)
     assert response.status == 200
     assert bool(await response.text()) is served
+    # The address is all it takes to open the pages.
+    logged = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith("custom_components.")
+    ]
+    assert not [message for message in logged if "abcdefgh1234" in message]
 
 
 async def test_translations_are_loaded_at_setup(
