@@ -95,7 +95,7 @@ For each detected lane, on top of the printer-wide entities above, you get:
   lane.
 
 Setting/clearing a lane's spool uses Moonraker's generic gcode endpoint to
-run `SET_SPOOL_ID LANE=<lane> SPOOL_ID=<id>` (`0` to clear) - the
+run `SET_SPOOL_ID LANE=<lane> SPOOL_ID=<id>` (an empty `SPOOL_ID=` to clear) - the
 AFC-Lite/SpoolLink macro, since stock Moonraker has no per-tool equivalent
 of `/server/spoolman/spool_id` yet. Reading a lane's current spool queries
 Moonraker's generic `AFC_lane <name>` printer object.

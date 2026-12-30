@@ -1,3 +1,9 @@
+## v1.8.1
+
+### Fixed
+
+- Clearing the spool of an AFC lane works with the current AFC-Klipper-Add-On. It reported success, but the lane kept its spool.
+
 ## v1.8.0
 
 ### Breaking change

@@ -368,12 +368,13 @@ async def async_set_lane_spool(
     Firmware provides for per-extruder spool assignment. There is no
     per-tool equivalent of /server/spoolman/spool_id in stock Moonraker
     (yet), so this is the only way to target one lane specifically.
-    SPOOL_ID=0 clears the lane's assignment, same convention as the macro
-    itself.
+    An empty SPOOL_ID clears the lane. AFC-Klipper-Add-On takes 0 for a real
+    spool, fails to find it and keeps the old one; the macro of the Extended
+    Firmware understands both.
     """
     session = async_get_clientsession(hass)
     url = f"{moonraker_url.rstrip('/')}/printer/gcode/script"
-    script = f"SET_SPOOL_ID LANE={lane} SPOOL_ID={spool_id if spool_id else 0}"
+    script = f"SET_SPOOL_ID LANE={lane} SPOOL_ID={spool_id or ''}"
     async with session.post(
         url,
         json={"script": script},

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import aiohttp
 from homeassistant.core import HomeAssistant
+import pytest
 
 from custom_components.spoolman_active_spool.moonraker import (
     async_detect_tool_count,
     async_get_tool_status,
+    async_set_lane_spool,
 )
 
 from .conftest import (
@@ -88,3 +90,25 @@ async def test_tool_status_single_toolhead_is_empty(hass: HomeAssistant) -> None
     with patch(SESSION_PATH, return_value=session):
         assert await async_get_tool_status(hass, PRINTER_URL, True, 1) == {}
     assert session.urls == []
+
+
+@pytest.mark.parametrize(
+    ("spool_id", "script"),
+    [
+        (5, "SET_SPOOL_ID LANE=E1 SPOOL_ID=5"),
+        # AFC-Klipper-Add-On would look for a spool with the ID 0.
+        (None, "SET_SPOOL_ID LANE=E1 SPOOL_ID="),
+    ],
+)
+async def test_set_lane_spool(
+    hass: HomeAssistant,
+    spool_id: int | None,
+    script: str,
+) -> None:
+    """Only an empty ID clears a lane."""
+    session = MagicMock()
+    session.post.return_value.__aenter__.return_value.raise_for_status = MagicMock()
+    with patch(SESSION_PATH, return_value=session):
+        await async_set_lane_spool(hass, PRINTER_URL, True, "E1", spool_id)
+    assert session.post.call_args.args == (f"{PRINTER_URL}/printer/gcode/script",)
+    assert session.post.call_args.kwargs["json"] == {"script": script}
